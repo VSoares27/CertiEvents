@@ -50,11 +50,12 @@ export class AuthService {
 
   // Realiza o cadastro de um novo usuario validando regras de senha e duplicidade
   async register(cadastroDto: CadastroDto): Promise<{ message: string }> {
-    const { fullName, email, password } = cadastroDto;
+    const { fullName, email, password, role } = cadastroDto;
 
     // Normaliza nome e e-mail
     const cleanFullName = (fullName || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
+    const assignedRole = role === 'admin' ? 'admin' : 'user';
 
     if (!cleanFullName || !cleanEmail || !password) {
       throw new BadRequestException('Preencha todos os campos obrigatórios.');
@@ -84,7 +85,7 @@ export class AuthService {
       fullName: cleanFullName,
       email: cleanEmail,
       passwordHash,
-      role: 'user',
+      role: assignedRole,
     });
     await newUser.save();
 

@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto';
 import { Certificate, CertificateDocument } from './schemas/certificate.schema.js';
 import { RequestCertificateDto } from './dto/request-certificate.dto.js';
 import { PdfService } from './pdf/pdf.service.js';
-import { LocalStorageService } from './storage/local-storage.service.js';
+import { LocalStorageService } from './local-storage/local-storage.service.js';
 
 // Transforma a classe em um serviço injetável do NestJS responsável pela lógica de negócios dos certificados
 @Injectable()
