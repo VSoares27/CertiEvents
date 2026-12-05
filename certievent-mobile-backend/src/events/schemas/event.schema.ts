@@ -27,6 +27,18 @@ export class Event {
   @Prop({ type: Types.ObjectId, ref: 'User' })
   organizerId?: Types.ObjectId;
 
+  // Nome do organizador do evento (exibido para participantes)
+  @Prop()
+  organizerName?: string;
+
+  // Limite maximo de participantes (aplicavel para eventos presenciais)
+  @Prop()
+  maxParticipants?: number;
+
+  // Range de alcance em metros para validar a participacao do usuario no evento
+  @Prop()
+  validationRange?: number;
+
   // Referencia a categoria a qual o evento pertence
   @Prop({ type: Types.ObjectId, ref: 'Category' })
   categoryId?: Types.ObjectId;

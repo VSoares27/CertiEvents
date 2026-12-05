@@ -13,12 +13,19 @@ const mockUserModel = () => ({
 
 describe('AuthService', () => {
   let service: AuthService;
+  let userModelConstructor: any;
 
   beforeEach(async () => {
+    const saveMock = vi.fn().mockResolvedValue({});
+    userModelConstructor = vi.fn().mockImplementation(function (data: any) {
+      return { ...data, save: saveMock };
+    });
+    userModelConstructor.findOne = vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(null) });
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: getModelToken(User.name), useFactory: mockUserModel },
+        { provide: getModelToken(User.name), useValue: userModelConstructor },
         { provide: JwtService, useValue: { signAsync: vi.fn().mockResolvedValue('token') } },
       ],
     }).compile();
@@ -28,5 +35,36 @@ describe('AuthService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('should register user with role admin when organizer is selected', async () => {
+    await service.register({
+      fullName: 'Maria Organizadora',
+      email: 'maria@exemplo.com',
+      password: 'Password@99',
+      role: 'admin',
+    });
+
+    expect(userModelConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'maria@exemplo.com',
+        role: 'admin',
+      }),
+    );
+  });
+
+  it('should default role to user when role is omitted', async () => {
+    await service.register({
+      fullName: 'João Participante',
+      email: 'joao@exemplo.com',
+      password: 'Password@99',
+    });
+
+    expect(userModelConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'joao@exemplo.com',
+        role: 'user',
+      }),
+    );
   });
 });

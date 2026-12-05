@@ -3,7 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { CertificatesService } from './certificates.service.js';
 import { Certificate } from './schemas/certificate.schema.js';
 import { PdfService } from './pdf/pdf.service.js';
-import { LocalStorageService } from './storage/local-storage.service.js';
+import { LocalStorageService } from './local-storage/local-storage.service.js';
 
 // Mock do Model de certificado com os métodos usados pelo CertificatesService
 const mockCertificateModel = () => ({

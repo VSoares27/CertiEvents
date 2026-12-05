@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 
 // DTO com os dados necessarios para cadastrar um novo usuario
 export class CadastroDto {
@@ -11,5 +11,10 @@ export class CadastroDto {
   @IsString()
   @MinLength(6)
   password: string;
+
+  // Responsável pela opção na aba de registros para o tipo de usuário
+  @IsOptional()
+  @IsIn(['user', 'admin'])
+  role?: 'user' | 'admin';
 }
 

@@ -90,14 +90,47 @@ export class EventsController {
       }
     }
 
+    const eventType = body.type || 'presencial';
+
+    const maxParticipants =
+      eventType === 'presencial' &&
+      body.maxParticipants !== undefined &&
+      body.maxParticipants !== '' &&
+      !Number.isNaN(Number(body.maxParticipants)) &&
+      Number(body.maxParticipants) > 0
+        ? Math.floor(Number(body.maxParticipants))
+        : undefined;
+
+    const validationRange =
+      body.validationRange !== undefined &&
+      body.validationRange !== '' &&
+      !Number.isNaN(Number(body.validationRange)) &&
+      Number(body.validationRange) >= 0
+        ? Number(body.validationRange)
+        : undefined;
+
+    const organizerName =
+      typeof body.organizerName === 'string' && body.organizerName.trim()
+        ? body.organizerName.trim()
+        : undefined;
+
+    const organizerId =
+      body.organizerId && Types.ObjectId.isValid(body.organizerId)
+        ? new Types.ObjectId(body.organizerId)
+        : undefined;
+
     const newEvent = await this.eventsService.create({
       name: body.name,
       description: body.description || '',
       date: eventDate,
       location: body.location || '',
+      organizerId,
+      organizerName,
+      maxParticipants,
+      validationRange,
       categoryId,
       spaceId,
-      type: body.type || 'presencial',
+      type: eventType,
       status: body.status || 'upcoming',
       imageUrl: file ? file.filename : undefined,
       endDate: body.endDate ? new Date(body.endDate) : undefined,

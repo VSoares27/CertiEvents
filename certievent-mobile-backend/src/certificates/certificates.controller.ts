@@ -12,7 +12,7 @@ import {
 import type { Response } from 'express';
 import { CertificatesService } from './certificates.service.js';
 import { RequestCertificateDto } from './dto/request-certificate.dto.js';
-import { LocalStorageService } from './storage/local-storage.service.js';
+import { LocalStorageService } from './local-storage/local-storage.service.js';
 import { PdfService } from './pdf/pdf.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
