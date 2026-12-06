@@ -175,6 +175,9 @@ export default function CreateEventScreen() {
   const [selectedSpaceId, setSelectedSpaceId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [type, setType] = useState('presencial'); // 'presencial' | 'online'
+  const [maxParticipants, setMaxParticipants] = useState('');
+  const [validationRange, setValidationRange] = useState('100');
+  const [organizerName, setOrganizerName] = useState('');
   const [imageUri, setImageUri] = useState(null);
 
   // ── Estados da Etapa 2: Personalização do Certificado ───
@@ -261,6 +264,20 @@ export default function CreateEventScreen() {
     if (!name.trim()) {
       Alert.alert('Campo obrigatório', 'Por favor, informe o nome do evento antes de avançar.');
       return;
+    }
+    if (type === 'presencial' && maxParticipants.trim()) {
+      const limit = Number(maxParticipants.trim());
+      if (!Number.isInteger(limit) || limit <= 0) {
+        Alert.alert('Limite inválido', 'Informe um número inteiro positivo para o limite de pessoas.');
+        return;
+      }
+    }
+    if (validationRange.trim()) {
+      const range = Number(validationRange.trim());
+      if (Number.isNaN(range) || range < 0) {
+        Alert.alert('Range inválido', 'Informe um valor numérico válido em metros para o alcance.');
+        return;
+      }
     }
     // Auto-calcula a carga horária se ainda estiver vazia ou com valor padrão
     const autoHours = calculateWorkload(timeText, endTimeText);
@@ -420,6 +437,16 @@ export default function CreateEventScreen() {
       formData.append('description', description.trim());
       formData.append('type', type);
       formData.append('status', 'upcoming');
+
+      if (organizerName.trim()) {
+        formData.append('organizerName', organizerName.trim());
+      }
+      if (type === 'presencial' && maxParticipants.trim()) {
+        formData.append('maxParticipants', String(parseInt(maxParticipants.trim(), 10)));
+      }
+      if (validationRange.trim()) {
+        formData.append('validationRange', String(Number(validationRange.trim())));
+      }
 
       if (selectedSpaceId) {
         formData.append('spaceId', selectedSpaceId);
@@ -605,6 +632,69 @@ export default function CreateEventScreen() {
                         </Text>
                       </TouchableOpacity>
                     </View>
+                  </View>
+
+                  {/* Limite de pessoas (apenas se Presencial) */}
+                  {type === 'presencial' && (
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.label}>Limite de pessoas (Presencial)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={maxParticipants}
+                        onChangeText={(txt) => setMaxParticipants(txt.replace(/[^0-9]/g, ''))}
+                        placeholder="Ex: 50 (deixe vazio para ilimitado)"
+                        placeholderTextColor={Colors.textMuted}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  )}
+
+                  {/* Range de alcance para validar participação */}
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.label}>Range de alcance para validação (metros)</Text>
+                    <View style={styles.rangeChipsRow}>
+                      {['50', '100', '200', '500'].map((preset) => {
+                        const active = validationRange === preset;
+                        return (
+                          <TouchableOpacity
+                            key={preset}
+                            style={[styles.rangeChip, active && styles.rangeChipActive]}
+                            onPress={() => setValidationRange(preset)}
+                            activeOpacity={0.75}
+                          >
+                            <Text style={[styles.rangeChipText, active && styles.rangeChipTextActive]}>
+                              {preset}m
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    <View style={styles.inputWithUnit}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        value={validationRange}
+                        onChangeText={(txt) => setValidationRange(txt.replace(/[^0-9]/g, ''))}
+                        placeholder="Ex: 100"
+                        placeholderTextColor={Colors.textMuted}
+                        keyboardType="numeric"
+                      />
+                      <Text style={styles.unitLabel}>metros</Text>
+                    </View>
+                    <Text style={styles.fieldHint}>
+                      Raio de distância permitido entre o participante e o local para validar a presença.
+                    </Text>
+                  </View>
+
+                  {/* Organizador do evento */}
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.label}>Organizador do evento</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={organizerName}
+                      onChangeText={setOrganizerName}
+                      placeholder="Ex: Prof. João Silva / Coordenação"
+                      placeholderTextColor={Colors.textMuted}
+                    />
                   </View>
 
                   {/* Data */}
@@ -1454,6 +1544,48 @@ const styles = StyleSheet.create({
   rowFields: {
     flexDirection: 'row',
     gap: 12,
+  },
+  rangeChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 4,
+  },
+  rangeChip: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    backgroundColor: Colors.card,
+    alignItems: 'center',
+  },
+  rangeChipActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(124,95,230,0.18)',
+  },
+  rangeChipText: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rangeChipTextActive: {
+    color: Colors.accent,
+    fontWeight: '700',
+  },
+  inputWithUnit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  unitLabel: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  fieldHint: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
   },
 
   // Selectors com [+]

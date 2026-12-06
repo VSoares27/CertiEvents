@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -380,6 +380,20 @@ function FeaturedEventCard({ event, onParticipate }) {
                 <Text style={styles.metaText}>{event.location}</Text>
               </View>
             ) : null}
+            {event.organizerName ? (
+              <View style={styles.metaRow}>
+                <Ionicons name="person-outline" size={13} color="rgba(255,255,255,0.7)" />
+                <Text style={styles.metaText}>Org: {event.organizerName}</Text>
+              </View>
+            ) : null}
+            {event.type === 'presencial' && event.maxParticipants ? (
+              <View style={styles.metaRow}>
+                <Ionicons name="people-outline" size={13} color="rgba(255,255,255,0.7)" />
+                <Text style={styles.metaText}>
+                  {event.participantsCount ?? 0}/{event.maxParticipants} vagas
+                </Text>
+              </View>
+            ) : null}
             {event.ratingCount > 0 && (
               <View style={styles.metaRow}>
                 <Ionicons name="star" size={12} color="#F59E0B" />
@@ -495,8 +509,23 @@ function EventListCard({ event, index, onPress }) {
               </View>
             </View>
 
-            <View style={styles.eventCardAvailabilityTag}>
-              <Text style={styles.eventCardAvailabilityText}>LIVRE</Text>
+            <View
+              style={[
+                styles.eventCardAvailabilityTag,
+                event.type === 'presencial' &&
+                  event.maxParticipants &&
+                  (event.participantsCount ?? 0) >= event.maxParticipants && {
+                    backgroundColor: 'rgba(239,68,68,0.85)',
+                  },
+              ]}
+            >
+              <Text style={styles.eventCardAvailabilityText}>
+                {event.type === 'presencial' && event.maxParticipants
+                  ? (event.participantsCount ?? 0) >= event.maxParticipants
+                    ? 'LOTADO'
+                    : `${event.participantsCount ?? 0}/${event.maxParticipants} VAGAS`
+                  : 'LIVRE'}
+              </Text>
             </View>
           </ImageBackground>
         </View>
@@ -535,6 +564,25 @@ function EventListCard({ event, index, onPress }) {
         <Text style={styles.eventCardLocationLabel}>LOCAL:</Text>
         <Text style={styles.eventCardLocationValue}>{displayLocal}</Text>
       </View>
+
+      {(event.organizerName || (event.validationRange !== undefined && event.validationRange !== null)) && (
+        <View style={[styles.eventCardLocationRow, { marginTop: -4 }]}>
+          {event.organizerName ? (
+            <>
+              <Text style={styles.eventCardLocationLabel}>ORG:</Text>
+              <Text style={styles.eventCardLocationValue}>{event.organizerName.toUpperCase()}</Text>
+            </>
+          ) : null}
+          {event.validationRange !== undefined && event.validationRange !== null ? (
+            <>
+              <Text style={[styles.eventCardLocationLabel, { marginLeft: event.organizerName ? 8 : 0 }]}>
+                ALCANCE:
+              </Text>
+              <Text style={styles.eventCardLocationValue}>{event.validationRange}M</Text>
+            </>
+          ) : null}
+        </View>
+      )}
 
       {/* ── BOTÃO ─────────────────────────────────── */}
       <View style={styles.eventCardBtnRow}>

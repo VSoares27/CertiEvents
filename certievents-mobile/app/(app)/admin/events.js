@@ -84,6 +84,9 @@ export default function AdminEventsScreen() {
   const [editEndTime, setEditEndTime] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [editType, setEditType] = useState('presencial');
+  const [editMaxParticipants, setEditMaxParticipants] = useState('');
+  const [editValidationRange, setEditValidationRange] = useState('');
+  const [editOrganizerName, setEditOrganizerName] = useState('');
   const [editStatus, setEditStatus] = useState('upcoming');
   const [saving, setSaving] = useState(false);
 
@@ -167,12 +170,33 @@ export default function AdminEventsScreen() {
     } else { setEditEndTime(''); }
     setEditLocation(ev.location || '');
     setEditType(ev.type || 'presencial');
+    setEditMaxParticipants(ev.maxParticipants ? String(ev.maxParticipants) : '');
+    setEditValidationRange(
+      ev.validationRange !== undefined && ev.validationRange !== null
+        ? String(ev.validationRange)
+        : '',
+    );
+    setEditOrganizerName(ev.organizerName || '');
     setEditStatus(ev.status || 'upcoming');
     setEditModal(true);
   };
 
   const handleSaveEdit = async () => {
     if (!editName.trim()) { Alert.alert('Campo obrigatório', 'Nome não pode ser vazio.'); return; }
+    if (editType === 'presencial' && editMaxParticipants.trim()) {
+      const limit = Number(editMaxParticipants.trim());
+      if (!Number.isInteger(limit) || limit <= 0) {
+        Alert.alert('Limite inválido', 'Informe um número inteiro positivo para o limite de pessoas.');
+        return;
+      }
+    }
+    if (editValidationRange.trim()) {
+      const range = Number(editValidationRange.trim());
+      if (Number.isNaN(range) || range < 0) {
+        Alert.alert('Range inválido', 'Informe um valor numérico válido em metros para o alcance.');
+        return;
+      }
+    }
     setSaving(true);
     try {
       const [day, month, year] = editDate.split('/');
@@ -184,6 +208,14 @@ export default function AdminEventsScreen() {
         location: editLocation.trim(),
         type: editType,
         status: editStatus,
+        organizerName: editOrganizerName.trim(),
+        maxParticipants:
+          editType === 'presencial' && editMaxParticipants.trim()
+            ? parseInt(editMaxParticipants.trim(), 10)
+            : null,
+        validationRange: editValidationRange.trim()
+          ? Number(editValidationRange.trim())
+          : null,
       };
       if (editEndTime) {
         const [eh, em] = editEndTime.split(':');
@@ -231,6 +263,14 @@ export default function AdminEventsScreen() {
               <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
               <Text style={styles.cardDate}>{formatDate(item.date)}</Text>
               {item.location ? <Text style={styles.cardLocation} numberOfLines={1}>{item.location}</Text> : null}
+              <Text style={styles.cardLocation} numberOfLines={1}>
+                {(item.type || 'presencial').toUpperCase()}
+                {item.type === 'presencial' && item.maxParticipants ? ` · Limite: ${item.participantsCount ?? 0}/${item.maxParticipants}` : ''}
+                {item.validationRange !== undefined && item.validationRange !== null ? ` · Alcance: ${item.validationRange}m` : ''}
+              </Text>
+              {item.organizerName ? (
+                <Text style={styles.cardLocation} numberOfLines={1}>Organizador: {item.organizerName}</Text>
+              ) : null}
             </View>
             <View style={[styles.statusBadge, { borderColor: sc + '99', backgroundColor: sc + '18' }]}>
               <Text style={[styles.statusText, { color: sc }]}>{sl.toUpperCase()}</Text>
@@ -362,6 +402,53 @@ export default function AdminEventsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {/* Limite de pessoas (apenas se Presencial) */}
+            {editType === 'presencial' && (
+              <>
+                <Text style={styles.fieldLabel}>Limite de pessoas (Presencial)</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editMaxParticipants}
+                  onChangeText={(txt) => setEditMaxParticipants(txt.replace(/[^0-9]/g, ''))}
+                  placeholder="Ex: 50 (deixe vazio para ilimitado)"
+                  placeholderTextColor={C.textMuted}
+                  keyboardType="numeric"
+                />
+              </>
+            )}
+
+            {/* Range de alcance */}
+            <Text style={styles.fieldLabel}>Range de alcance para validação (metros)</Text>
+            <View style={styles.toggleRow}>
+              {['50', '100', '200', '500'].map((preset) => (
+                <TouchableOpacity
+                  key={preset}
+                  style={[styles.toggleBtn, editValidationRange === preset && styles.toggleActive]}
+                  onPress={() => setEditValidationRange(preset)}
+                >
+                  <Text style={[styles.toggleText, editValidationRange === preset && styles.toggleTextActive]}>{preset}m</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={styles.fieldInput}
+              value={editValidationRange}
+              onChangeText={(txt) => setEditValidationRange(txt.replace(/[^0-9]/g, ''))}
+              placeholder="Ex: 100"
+              placeholderTextColor={C.textMuted}
+              keyboardType="numeric"
+            />
+
+            {/* Organizador */}
+            <Text style={styles.fieldLabel}>Organizador do evento</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={editOrganizerName}
+              onChangeText={setEditOrganizerName}
+              placeholder="Ex: Prof. João Silva / Coordenação"
+              placeholderTextColor={C.textMuted}
+            />
 
             {/* Status */}
             <Text style={styles.fieldLabel}>Status</Text>

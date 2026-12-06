@@ -311,7 +311,20 @@ export default function EventDetailScreen() {
     );
   }
 
-  const status = userRegistration?.status;
+  const status =
+    event.type === 'online' && userRegistration?.status === 'pending'
+      ? 'approved'
+      : userRegistration?.status;
+
+  const hasEventEnded = (() => {
+    if (event.status === 'finished') return true;
+    if (!event.date) return false;
+    const start = new Date(event.date);
+    const end = event.endDate
+      ? new Date(event.endDate)
+      : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    return new Date() > end;
+  })();
 
   return (
     <>
@@ -378,7 +391,7 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
-          {/* Data e local com espaçamento maior */}
+          {/* Data, local, organizador, vagas e alcance */}
           <View style={styles.metaBlock}>
             <View style={styles.metaLine}>
               <Ionicons name="calendar-outline" size={13} color={C.primary} />
@@ -388,6 +401,29 @@ export default function EventDetailScreen() {
               <View style={styles.metaLine}>
                 <Ionicons name="location-outline" size={13} color={C.primary} />
                 <Text style={styles.metaLineText}>{event.location}</Text>
+              </View>
+            ) : null}
+            {event.organizerName ? (
+              <View style={styles.metaLine}>
+                <Ionicons name="person-outline" size={13} color={C.primary} />
+                <Text style={styles.metaLineText}>Organizador: {event.organizerName}</Text>
+              </View>
+            ) : null}
+            {event.type === 'presencial' && event.maxParticipants ? (
+              <View style={styles.metaLine}>
+                <Ionicons name="people-outline" size={13} color={C.primary} />
+                <Text style={styles.metaLineText}>
+                  Vagas: {event.participantsCount ?? 0} / {event.maxParticipants} participantes
+                  {(event.participantsCount ?? 0) >= event.maxParticipants ? ' (Lotado)' : ''}
+                </Text>
+              </View>
+            ) : null}
+            {event.validationRange !== undefined && event.validationRange !== null ? (
+              <View style={styles.metaLine}>
+                <Ionicons name="radio-outline" size={13} color={C.primary} />
+                <Text style={styles.metaLineText}>
+                  Alcance de validação: {event.validationRange}m
+                </Text>
               </View>
             ) : null}
           </View>
@@ -414,7 +450,11 @@ export default function EventDetailScreen() {
             <View style={[styles.statusCard, styles.statusCardApproved]}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.statusCardTitle, { color: C.approved }]}>Inscrito</Text>
-                <Text style={styles.statusCardSub}>Sua participação foi aprovada</Text>
+                <Text style={styles.statusCardSub}>
+                  {event.type === 'online'
+                    ? 'Inscrição confirmada automaticamente (evento online)'
+                    : 'Sua participação foi aprovada'}
+                </Text>
               </View>
               <Ionicons name="checkmark-circle-outline" size={18} color={C.approved} />
             </View>
@@ -470,47 +510,63 @@ export default function EventDetailScreen() {
           {/* ── User card removido conforme solicitado ── */}
 
           {/* ── Botão de participar ─────────────── */}
-          {!userRegistration && (
-            <TouchableOpacity
-              style={[styles.participateBtnWrapper, participating && styles.btnDisabled]}
-              onPress={handleParticipate}
-              disabled={participating}
-              activeOpacity={0.75}
-            >
-              <LinearGradient
-                colors={['#8B5CF6', '#6366F1']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.participateBtn}
+          {!userRegistration && (() => {
+            const isFull =
+              event.type === 'presencial' &&
+              typeof event.maxParticipants === 'number' &&
+              event.maxParticipants > 0 &&
+              (event.participantsCount ?? 0) >= event.maxParticipants;
+            return (
+              <TouchableOpacity
+                style={[styles.participateBtnWrapper, (participating || isFull) && styles.btnDisabled]}
+                onPress={handleParticipate}
+                disabled={participating || isFull}
+                activeOpacity={0.75}
               >
-                {participating ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <>
-                    <Text style={styles.participateBtnText}>PARTICIPAR DO EVENTO</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
-          )}
+                <LinearGradient
+                  colors={isFull ? ['#4B5563', '#374151'] : ['#8B5CF6', '#6366F1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.participateBtn}
+                >
+                  {participating ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <Text style={styles.participateBtnText}>
+                      {isFull ? 'VAGAS ESGOTADAS' : 'PARTICIPAR DO EVENTO'}
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            );
+          })()}
 
           {/* ── Solicitar Certificado ──────────── */}
           {status === 'approved' && !userRegistration?.certificateRequested && (
-            <TouchableOpacity
-              style={[styles.certBtn, requesting && styles.btnDisabled]}
-              onPress={handleRequestCertificate}
-              disabled={requesting}
-              activeOpacity={0.8}
-            >
-              {requesting ? (
-                <ActivityIndicator size="small" color={C.primary} />
-              ) : (
-                <>
-                  <Ionicons name="ribbon-outline" size={18} color={C.primary} />
-                  <Text style={styles.certBtnText}>Solicitar Certificado</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            hasEventEnded ? (
+              <TouchableOpacity
+                style={[styles.certBtn, requesting && styles.btnDisabled]}
+                onPress={handleRequestCertificate}
+                disabled={requesting}
+                activeOpacity={0.8}
+              >
+                {requesting ? (
+                  <ActivityIndicator size="small" color={C.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="ribbon-outline" size={18} color={C.primary} />
+                    <Text style={styles.certBtnText}>Solicitar Certificado</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.certRequestedCard}>
+                <Ionicons name="time-outline" size={18} color={C.textSecondary} />
+                <Text style={[styles.certRequestedText, { color: C.textSecondary }]}>
+                  Certificado disponível após o término do evento
+                </Text>
+              </View>
+            )
           )}
 
           {/* Certificado já solicitado / aguardando emissão */}

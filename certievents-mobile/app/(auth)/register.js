@@ -27,6 +27,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [accountType, setAccountType] = useState('user'); // 'user' (Participante) | 'admin' (Organizador)
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -82,7 +83,12 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      await registerUser({ fullName: cleanFullName, email: cleanEmail, password });
+      await registerUser({
+        fullName: cleanFullName,
+        email: cleanEmail,
+        password,
+        role: accountType,
+      });
       Alert.alert(
         'Conta criada!',
         'Seu cadastro foi realizado com sucesso. Faça login para continuar.',
@@ -129,6 +135,44 @@ export default function RegisterScreen() {
 
           {/* Formulario de cadastro */}
           <View style={styles.form}>
+            {/* Seletor de tipo de conta */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Tipo de conta</Text>
+              <View style={styles.roleRow}>
+                <TouchableOpacity
+                  style={[styles.roleCard, accountType === 'user' && styles.roleCardActive]}
+                  onPress={() => setAccountType('user')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="person-outline"
+                    size={18}
+                    color={accountType === 'user' ? Colors.primary : Colors.textSecondary}
+                  />
+                  <Text style={[styles.roleTitle, accountType === 'user' && styles.roleTitleActive]}>
+                    Participante
+                  </Text>
+                  <Text style={styles.roleDesc}>Participar e obter certificados</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.roleCard, accountType === 'admin' && styles.roleCardActive]}
+                  onPress={() => setAccountType('admin')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={18}
+                    color={accountType === 'admin' ? Colors.primary : Colors.textSecondary}
+                  />
+                  <Text style={[styles.roleTitle, accountType === 'admin' && styles.roleTitleActive]}>
+                    Organizador
+                  </Text>
+                  <Text style={styles.roleDesc}>Criar e gerenciar eventos</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nome completo</Text>
               <TextInput
@@ -279,6 +323,37 @@ const styles = StyleSheet.create({
     marginBottom: 36,
   },
   form: { gap: 18 },
+  roleRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  roleCard: {
+    flex: 1,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+    alignItems: 'flex-start',
+  },
+  roleCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(124,95,230,0.12)',
+  },
+  roleTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  roleTitleActive: {
+    color: Colors.primary,
+  },
+  roleDesc: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+  },
   inputGroup: { gap: 8 },
   labelRow: {
     flexDirection: 'row',
