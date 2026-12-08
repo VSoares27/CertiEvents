@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 
 // DTO com os dados necessarios para cadastrar um novo usuario
 export class CadastroDto {
@@ -16,5 +16,9 @@ export class CadastroDto {
   @IsOptional()
   @IsIn(['user', 'admin'])
   role?: 'user' | 'admin';
+
+  @IsOptional()
+  @IsBoolean()
+  privacyAccepted?: boolean;
 }
 
