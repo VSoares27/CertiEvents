@@ -31,6 +31,12 @@
       "expo-secure-store",
       "expo-audio",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permitir que o CertiEvents acesse sua localização para validar presença próxima ao organizador em eventos presenciais."
+        }
+      ],
+      [
         "@react-native-community/datetimepicker",
         {
           "android": {
