@@ -18,6 +18,8 @@ const mockEventsService = {
   getFavorites: vi.fn(),
   updateEvent: vi.fn(),
   deleteEvent: vi.fn(),
+  updateOrganizerLocation: vi.fn(),
+  recordPresencePing: vi.fn(),
 };
 
 describe('EventsController', () => {

@@ -20,6 +20,7 @@ import { extname, join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { Types } from 'mongoose';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard.js';
 import { EventsService } from './events.service.js';
 import { RateEventDto } from './dto/rate-event.dto.js';
@@ -109,6 +110,15 @@ export class EventsController {
         ? Number(body.validationRange)
         : undefined;
 
+    const requiredPresenceMinutes =
+      eventType === 'presencial' &&
+      body.requiredPresenceMinutes !== undefined &&
+      body.requiredPresenceMinutes !== '' &&
+      !Number.isNaN(Number(body.requiredPresenceMinutes)) &&
+      Number(body.requiredPresenceMinutes) >= 0
+        ? Math.floor(Number(body.requiredPresenceMinutes))
+        : undefined;
+
     const organizerName =
       typeof body.organizerName === 'string' && body.organizerName.trim()
         ? body.organizerName.trim()
@@ -128,6 +138,7 @@ export class EventsController {
       organizerName,
       maxParticipants,
       validationRange,
+      requiredPresenceMinutes,
       categoryId,
       spaceId,
       type: eventType,
@@ -152,6 +163,32 @@ export class EventsController {
   @UseGuards(JwtAuthGuard)
   async requestCertificate(@Param('id') id: string, @Req() req: any) {
     return this.eventsService.requestCertificate(id, req.user.sub);
+  }
+
+  // Atualiza a localizacao atual do organizador para o evento presencial
+  @Post(':id/organizer-location')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async updateOrganizerLocation(
+    @Param('id') id: string,
+    @Body() body: { latitude: number; longitude: number },
+  ) {
+    return this.eventsService.updateOrganizerLocation(id, body.latitude, body.longitude);
+  }
+
+  // Registra ping de localizacao do participante e acumula tempo dentro do raio
+  @Post(':id/presence-ping')
+  @UseGuards(JwtAuthGuard)
+  async presencePing(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() body: { latitude: number; longitude: number },
+  ) {
+    return this.eventsService.recordPresencePing(
+      id,
+      req.user.sub,
+      body.latitude,
+      body.longitude,
+    );
   }
 
   // Cria ou atualiza a avaliacao do usuario para o evento (1 a 5 estrelas)

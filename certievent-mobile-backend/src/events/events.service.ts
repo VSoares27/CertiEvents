@@ -119,8 +119,197 @@ export class EventsService {
       }
     }
 
+    if (
+      event &&
+      event.type === 'presencial' &&
+      typeof event.requiredPresenceMinutes === 'number' &&
+      event.requiredPresenceMinutes > 0
+    ) {
+      const accumulated = registration.presenceMinutesAccumulated ?? 0;
+      if (accumulated < event.requiredPresenceMinutes) {
+        throw new BadRequestException(
+          `Tempo de presença insuficiente próximo ao organizador (${Math.floor(accumulated)}/${event.requiredPresenceMinutes} min).`,
+        );
+      }
+    }
+
     registration.certificateRequested = true;
     return registration.save();
+  }
+
+  // Calcula a distancia em metros entre duas coordenadas geograficas (formula de Haversine)
+  calculateDistanceMeters(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  // Atualiza a localizacao atual do organizador para validacao de presenca do evento
+  async updateOrganizerLocation(
+    eventId: string,
+    latitude: number,
+    longitude: number,
+  ) {
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      Number.isNaN(latitude) ||
+      Number.isNaN(longitude)
+    ) {
+      throw new BadRequestException('Coordenadas de localização inválidas.');
+    }
+
+    const updated = await this.eventModel
+      .findByIdAndUpdate(
+        eventId,
+        {
+          $set: {
+            organizerLocation: {
+              latitude,
+              longitude,
+              updatedAt: new Date(),
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+
+    if (!updated) {
+      throw new BadRequestException('Evento não encontrado.');
+    }
+
+    return {
+      eventId,
+      organizerLocation: updated.organizerLocation,
+    };
+  }
+
+  // Registra ping de localizacao do participante e acumula tempo dentro do raio do organizador
+  async recordPresencePing(
+    eventId: string,
+    userId: string,
+    latitude: number,
+    longitude: number,
+  ) {
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      Number.isNaN(latitude) ||
+      Number.isNaN(longitude)
+    ) {
+      throw new BadRequestException('Coordenadas de localização inválidas.');
+    }
+
+    const [event, registration] = await Promise.all([
+      this.eventModel.findById(eventId).exec(),
+      this.registrationModel.findOne({ userId, eventId }).exec(),
+    ]);
+
+    if (!event) {
+      throw new BadRequestException('Evento não encontrado.');
+    }
+    if (!registration) {
+      throw new BadRequestException('Você não está inscrito neste evento.');
+    }
+
+    if (event.type !== 'presencial') {
+      return {
+        status: 'online',
+        inRange: true,
+        distanceMeters: 0,
+        rangeMeters: 0,
+        presenceMinutesAccumulated: 0,
+        requiredPresenceMinutes: 0,
+        maxContinuousAwayMinutes: 0,
+        eligibleForCertificate: true,
+      };
+    }
+
+    const rangeMeters = event.validationRange ?? 100;
+    const requiredMinutes = event.requiredPresenceMinutes ?? 0;
+
+    if (!event.organizerLocation) {
+      return {
+        status: 'waiting_organizer',
+        inRange: false,
+        distanceMeters: null,
+        rangeMeters,
+        presenceMinutesAccumulated: registration.presenceMinutesAccumulated ?? 0,
+        requiredPresenceMinutes: requiredMinutes,
+        maxContinuousAwayMinutes: registration.maxContinuousAwayMinutes ?? 0,
+        eligibleForCertificate:
+          requiredMinutes <= 0 ||
+          (registration.presenceMinutesAccumulated ?? 0) >= requiredMinutes,
+      };
+    }
+
+    const distance = this.calculateDistanceMeters(
+      latitude,
+      longitude,
+      event.organizerLocation.latitude,
+      event.organizerLocation.longitude,
+    );
+    const distanceMeters = Math.round(distance);
+    const inRange = distance <= rangeMeters;
+    const now = new Date();
+
+    let elapsedMinutes = 0;
+    if (registration.lastPresencePingAt) {
+      const diffMs = now.getTime() - new Date(registration.lastPresencePingAt).getTime();
+      elapsedMinutes = Math.min(Math.max(diffMs / 60000, 0), 5);
+    }
+
+    if (inRange) {
+      registration.presenceMinutesAccumulated =
+        Math.round(((registration.presenceMinutesAccumulated ?? 0) + elapsedMinutes) * 100) /
+        100;
+      registration.awaySince = null;
+      registration.attended = true;
+    } else {
+      if (!registration.awaySince) {
+        registration.awaySince = now;
+      }
+      const awayMins =
+        (now.getTime() - new Date(registration.awaySince).getTime()) / 60000;
+      registration.maxContinuousAwayMinutes = Math.max(
+        registration.maxContinuousAwayMinutes ?? 0,
+        Math.round(awayMins * 100) / 100,
+      );
+    }
+
+    registration.lastPresencePingAt = now;
+    registration.lastKnownDistanceMeters = distanceMeters;
+    await registration.save();
+
+    const accumulated = registration.presenceMinutesAccumulated ?? 0;
+    const eligibleForCertificate =
+      requiredMinutes <= 0 || accumulated >= requiredMinutes;
+
+    return {
+      status: inRange ? 'in_range' : 'out_of_range',
+      inRange,
+      distanceMeters,
+      rangeMeters,
+      presenceMinutesAccumulated: accumulated,
+      requiredPresenceMinutes: requiredMinutes,
+      maxContinuousAwayMinutes: registration.maxContinuousAwayMinutes ?? 0,
+      eligibleForCertificate,
+    };
   }
 
   // Cria ou atualiza a avaliacao do usuario para o evento (upsert) e recalcula a media
@@ -213,6 +402,10 @@ export class EventsService {
           certificateRequested: reg.certificateRequested,
           certificateIssued: reg.certificateIssued,
           certificateDocId: reg.certificateDocId ?? null,
+          presenceMinutesAccumulated: reg.presenceMinutesAccumulated ?? 0,
+          lastKnownDistanceMeters: reg.lastKnownDistanceMeters ?? null,
+          awaySince: reg.awaySince ?? null,
+          maxContinuousAwayMinutes: reg.maxContinuousAwayMinutes ?? 0,
         } : null,
         userRating: rating ? { stars: rating.stars } : null,
         isFavorited: !!fav,
@@ -236,6 +429,8 @@ export class EventsService {
     if (setPayload.type === 'online') {
       delete setPayload.maxParticipants;
       unsetPayload.maxParticipants = '';
+      delete setPayload.requiredPresenceMinutes;
+      unsetPayload.requiredPresenceMinutes = '';
     } else if (
       setPayload.maxParticipants === null ||
       setPayload.maxParticipants === ''
@@ -249,6 +444,24 @@ export class EventsService {
       } else {
         delete setPayload.maxParticipants;
         unsetPayload.maxParticipants = '';
+      }
+    }
+
+    if (setPayload.type !== 'online') {
+      if (
+        setPayload.requiredPresenceMinutes === null ||
+        setPayload.requiredPresenceMinutes === ''
+      ) {
+        delete setPayload.requiredPresenceMinutes;
+        unsetPayload.requiredPresenceMinutes = '';
+      } else if (setPayload.requiredPresenceMinutes !== undefined) {
+        const parsed = Math.floor(Number(setPayload.requiredPresenceMinutes));
+        if (!Number.isNaN(parsed) && parsed >= 0) {
+          setPayload.requiredPresenceMinutes = parsed;
+        } else {
+          delete setPayload.requiredPresenceMinutes;
+          unsetPayload.requiredPresenceMinutes = '';
+        }
       }
     }
 

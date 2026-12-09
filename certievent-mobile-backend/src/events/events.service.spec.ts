@@ -116,7 +116,7 @@ describe('EventsService', () => {
       'ev1',
       {
         $set: { type: 'online', validationRange: 100, organizerName: 'Coordenação' },
-        $unset: { maxParticipants: '' },
+        $unset: { maxParticipants: '', requiredPresenceMinutes: '' },
       },
       { returnDocument: 'after' },
     );
@@ -163,5 +163,87 @@ describe('EventsService', () => {
     const result = await service.requestCertificate('ev1', 'u1');
     expect(save).toHaveBeenCalled();
     expect(result).toEqual({ certificateRequested: true });
+  });
+
+  it('should reject certificate request when presencial presence time is insufficient', async () => {
+    const pastStart = new Date(Date.now() - 4 * 60 * 60 * 1000);
+    const pastEnd = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    registrationModel.findOne.mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        userId: 'u1',
+        eventId: 'ev1',
+        status: 'approved',
+        presenceMinutesAccumulated: 10,
+      }),
+    });
+    eventModel.findById.mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        type: 'presencial',
+        status: 'finished',
+        date: pastStart,
+        endDate: pastEnd,
+        requiredPresenceMinutes: 30,
+      }),
+    });
+
+    await expect(service.requestCertificate('ev1', 'u1')).rejects.toThrow(BadRequestException);
+  });
+
+  it('should accumulate presence minutes when participant stays within validationRange of organizer', async () => {
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+    const save = vi.fn().mockResolvedValue({});
+    const reg: any = {
+      userId: 'u1',
+      eventId: 'ev1',
+      presenceMinutesAccumulated: 5,
+      lastPresencePingAt: twoMinutesAgo,
+      awaySince: null,
+      maxContinuousAwayMinutes: 0,
+      save,
+    };
+    eventModel.findById.mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        type: 'presencial',
+        validationRange: 100,
+        requiredPresenceMinutes: 10,
+        organizerLocation: { latitude: -7.834, longitude: -34.906, updatedAt: new Date() },
+      }),
+    });
+    registrationModel.findOne.mockReturnValue({ exec: vi.fn().mockResolvedValue(reg) });
+
+    const res = await service.recordPresencePing('ev1', 'u1', -7.8341, -34.9061);
+    expect(res.inRange).toBe(true);
+    expect(res.presenceMinutesAccumulated).toBeGreaterThan(6.5);
+    expect(save).toHaveBeenCalled();
+  });
+
+  it('should not accumulate presence minutes when participant is out of range', async () => {
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+    const save = vi.fn().mockResolvedValue({});
+    const reg: any = {
+      userId: 'u1',
+      eventId: 'ev1',
+      presenceMinutesAccumulated: 5,
+      lastPresencePingAt: twoMinutesAgo,
+      awaySince: null,
+      maxContinuousAwayMinutes: 0,
+      save,
+    };
+    eventModel.findById.mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        type: 'presencial',
+        validationRange: 100,
+        requiredPresenceMinutes: 10,
+        organizerLocation: { latitude: -7.834, longitude: -34.906, updatedAt: new Date() },
+      }),
+    });
+    registrationModel.findOne.mockReturnValue({ exec: vi.fn().mockResolvedValue(reg) });
+
+    // ~1.1km away
+    const res = await service.recordPresencePing('ev1', 'u1', -7.844, -34.906);
+    expect(res.inRange).toBe(false);
+    expect(res.presenceMinutesAccumulated).toBe(5);
+    expect(res.eligibleForCertificate).toBe(false);
+    expect(save).toHaveBeenCalled();
   });
 });
