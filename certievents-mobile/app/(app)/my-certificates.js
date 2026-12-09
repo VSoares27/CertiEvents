@@ -15,6 +15,7 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/constants/api';
 import { AppLogo } from '../../src/components/AppLogo';
+import { BottomNav } from '../../src/components/BottomNav';
 
 const C = {
   bg: '#08070D',
@@ -41,7 +42,7 @@ function formatCertDate(dateString) {
 
 export default function MyCertificatesScreen() {
   const router = useRouter();
-  const { getToken } = useAuth();
+  const { getToken, user } = useAuth();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -129,35 +130,51 @@ export default function MyCertificatesScreen() {
                 const eventName = cert.eventId?.name || 'Evento';
                 const certDate = cert.readyAt || cert.eventId?.date;
                 return (
-                  <View key={cert._id} style={styles.certCard}>
-                    <View style={styles.certCardHeader}>
-                      <Text style={styles.certEventName}>{eventName}</Text>
+                  <TouchableOpacity
+                    key={cert._id}
+                    style={styles.certCard}
+                    activeOpacity={0.85}
+                    onPress={() => router.push(`/(app)/event/${eventId}`)}
+                  >
+                    {/* Área superior visual do certificado */}
+                    <LinearGradient
+                      colors={['#E5E7EB', '#CBD5E1']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.certPreviewArea}
+                    >
+                      <View style={styles.certPreviewBadge}>
+                        <Ionicons name="ribbon" size={26} color={C.primary} />
+                      </View>
+                      <Text style={styles.certPreviewLabel}>CERTIFICADO DIGITAL</Text>
+                      <Text style={styles.certPreviewEvent} numberOfLines={2}>
+                        {eventName}
+                      </Text>
                       <View style={styles.scoreBadge}>
                         <Text style={styles.scoreBadgeText}>+20 pts</Text>
                       </View>
-                    </View>
-                    <Text style={styles.certDate}>{formatCertDate(certDate)}</Text>
-                    <View style={styles.certCardFooter}>
-                      <View style={styles.issuedBadge}>
-                        <Text style={styles.issuedBadgeText}>✓ Certificado Emitido</Text>
+                    </LinearGradient>
+
+                    {/* Barra inferior escura com informações */}
+                    <View style={styles.certFooterBox}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.certEventName} numberOfLines={1}>
+                          {eventName}
+                        </Text>
+                        <Text style={styles.certDate}>{formatCertDate(certDate)} · Emitido</Text>
                       </View>
-                      <TouchableOpacity
-                        style={styles.viewEventBtn}
-                        onPress={() => router.push(`/(app)/event/${eventId}`)}
-                        activeOpacity={0.75}
-                      >
+                      <View style={styles.viewEventBtn}>
                         <LinearGradient
                           colors={[C.gradientStart, C.gradientEnd]}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 0 }}
                           style={styles.viewEventGradient}
                         >
-                          <Ionicons name="calendar-outline" size={12} color="#FFF" />
-                          <Text style={styles.viewEventText}>Ver evento</Text>
+                          <Ionicons name="arrow-forward" size={14} color="#FFF" />
                         </LinearGradient>
-                      </TouchableOpacity>
+                      </View>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
 
@@ -210,31 +227,8 @@ export default function MyCertificatesScreen() {
         </ScrollView>
       )}
 
-      {/* ── Bottom Nav — só Início ── */}
-      <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <TouchableOpacity
-          style={styles.navItem}
-          activeOpacity={0.75}
-          onPress={() => router.replace('/(app)')}
-          accessibilityLabel="Início"
-        >
-          <MaskedView
-            style={{ width: 22, height: 22 }}
-            maskElement={
-              <View style={{ backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }}>
-                <Ionicons name="home" size={22} color="#000" />
-              </View>
-            }
-          >
-            <LinearGradient
-              colors={[C.gradientStart, C.gradientEnd]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={{ width: 22, height: 22 }}
-            />
-          </MaskedView>
-          <Text style={styles.navLabel}>Início</Text>
-        </TouchableOpacity>
-      </View>
+      {/* ── Bottom Nav ── */}
+      <BottomNav active="certificates" isAdmin={user?.role === 'admin'} />
 
     </SafeAreaView>
   );
@@ -270,34 +264,73 @@ const styles = StyleSheet.create({
   emptySubText: { color: C.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 18 },
 
   certCard: {
-    backgroundColor: C.card, borderRadius: 14,
-    borderWidth: 1, borderColor: C.cardBorder, padding: 16, gap: 8,
+    backgroundColor: '#0F1322',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
   },
-  certCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  certEventName: { color: C.text, fontSize: 15, fontWeight: '700', flex: 1, marginRight: 8 },
+  certPreviewArea: {
+    height: 150,
+    padding: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    position: 'relative',
+  },
+  certPreviewBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(124,95,230,0.14)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  certPreviewLabel: {
+    color: '#475569',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+  certPreviewEvent: {
+    color: '#0F172A',
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  certFooterBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  certEventName: { color: C.text, fontSize: 14, fontWeight: '700' },
   scoreBadge: {
-    backgroundColor: 'rgba(124,95,230,0.2)', borderWidth: 1, borderColor: C.primary,
-    borderRadius: 12, paddingVertical: 3, paddingHorizontal: 10,
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: 'rgba(99,102,241,0.18)',
+    borderWidth: 1,
+    borderColor: C.primary,
+    borderRadius: 12,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
   },
-  scoreBadgeText: { color: C.accent, fontSize: 11, fontWeight: '700' },
+  scoreBadgeText: { color: '#4338CA', fontSize: 11, fontWeight: '700' },
   certDate: { color: C.textSecondary, fontSize: 12 },
-  certCardFooter: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4,
-  },
-  issuedBadge: {
-    backgroundColor: 'rgba(16,185,129,0.15)', borderWidth: 1,
-    borderColor: 'rgba(16,185,129,0.5)', borderRadius: 12,
-    paddingVertical: 3, paddingHorizontal: 10,
-  },
-  issuedBadgeText: { color: '#10B981', fontSize: 11, fontWeight: '700' },
 
   // Botão Ver Evento
-  viewEventBtn: { borderRadius: 14, overflow: 'hidden' },
+  viewEventBtn: { borderRadius: 10, overflow: 'hidden' },
   viewEventGradient: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14,
+    width: 34,
+    height: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 10,
   },
-  viewEventText: { color: '#FFF', fontSize: 11, fontWeight: '700' },
 
   // ── Paginação ──
   pagination: {

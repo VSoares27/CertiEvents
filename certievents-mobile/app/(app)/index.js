@@ -24,6 +24,7 @@ import { fetchEvents } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/constants/api';
 import { AppLogo } from '../../src/components/AppLogo';
+import { BottomNav } from '../../src/components/BottomNav';
 import { useAudioPlayer } from 'expo-audio';
 
 const notificationSound = require('../../assets/sounds/notification.mp3');
@@ -338,8 +339,16 @@ function FeaturedBannerCard({ banner, isAdmin, onEdit }) {
 // ── Featured Card (evento) ───────────────────────────────────
 function FeaturedEventCard({ event, onParticipate }) {
   const bannerSource = getImageUrl(event.imageUrl, FALLBACK_BANNER);
-  const categoryName = event.categoryId?.name || event.categoryId;
   const pulseScale = usePulse();
+  const status = computeEventStatus(event);
+  const eventDate = event.date ? new Date(event.date) : null;
+  const now = new Date();
+  const isToday =
+    eventDate &&
+    eventDate.getDate() === now.getDate() &&
+    eventDate.getMonth() === now.getMonth() &&
+    eventDate.getFullYear() === now.getFullYear();
+  const pillLabel = status === 'ongoing' ? 'AO VIVO' : isToday ? 'HOJE' : 'DESTAQUE';
 
   return (
     <LinearGradient
@@ -348,94 +357,85 @@ function FeaturedEventCard({ event, onParticipate }) {
       end={{ x: 1, y: 1 }}
       style={styles.featuredCardBorder}
     >
-    <View style={styles.featuredCard}>
-      <ImageBackground
-        source={{ uri: bannerSource }}
-        style={styles.featuredImage}
-        imageStyle={{ borderRadius: 18 }}
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={() => onParticipate(event)}
+        style={styles.heroCardOuter}
       >
-        <LinearGradient
-          colors={['rgba(8,7,13,0.55)', 'rgba(8,7,13,0.10)', 'rgba(8,7,13,0.60)', 'rgba(8,7,13,0.98)']}
-          locations={[0, 0.25, 0.6, 1]}
-          style={styles.featuredGradient}
-        />
-        <View style={styles.featuredTopRow}>
-          {/* Badge AO VIVO só quando o evento estiver acontecendo */}
-          {computeEventStatus(event) === 'ongoing' && <StatusBadge event={event} />}
-          <View style={{ flex: 1 }} />
-        </View>
-        <View style={styles.featuredContent}>
-          <Text style={styles.featuredEventNumber}>
-            #{String(event._id || '03').slice(-2)}
+        <ImageBackground
+          source={{ uri: bannerSource }}
+          style={styles.heroImage}
+          imageStyle={{ borderRadius: 18 }}
+        >
+          <LinearGradient
+            colors={['rgba(8,11,20,0.98)', 'rgba(15,19,34,0.90)', 'rgba(15,19,34,0.45)']}
+            locations={[0, 0.65, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.featuredGradient}
+          />
+
+        <View style={styles.heroInner}>
+          <View style={styles.heroPill}>
+            {status === 'ongoing' && <View style={styles.liveDot} />}
+            <Text style={styles.heroPillText}>{pillLabel}</Text>
+          </View>
+
+          <Text style={styles.heroTitle} numberOfLines={2}>
+            {event.name}
           </Text>
-          <Text style={styles.featuredTitle}>{event.name}</Text>
-          <View style={styles.featuredMeta}>
+
+          <View style={styles.heroMeta}>
             <View style={styles.metaRow}>
-              <Ionicons name="calendar-outline" size={13} color="rgba(255,255,255,0.7)" />
+              <Ionicons name="calendar-outline" size={13} color="rgba(255,255,255,0.8)" />
               <Text style={styles.metaText}>{formatDateRange(event.date, event.endDate)}</Text>
             </View>
             {event.location ? (
               <View style={styles.metaRow}>
-                <Ionicons name="location-outline" size={13} color="rgba(255,255,255,0.7)" />
-                <Text style={styles.metaText}>{event.location}</Text>
-              </View>
-            ) : null}
-            {event.organizerName ? (
-              <View style={styles.metaRow}>
-                <Ionicons name="person-outline" size={13} color="rgba(255,255,255,0.7)" />
-                <Text style={styles.metaText}>Org: {event.organizerName}</Text>
+                <Ionicons name="location-outline" size={13} color="rgba(255,255,255,0.8)" />
+                <Text style={styles.metaText} numberOfLines={1}>{event.location}</Text>
               </View>
             ) : null}
             {event.type === 'presencial' && event.maxParticipants ? (
               <View style={styles.metaRow}>
-                <Ionicons name="people-outline" size={13} color="rgba(255,255,255,0.7)" />
+                <Ionicons name="people-outline" size={13} color="rgba(255,255,255,0.8)" />
                 <Text style={styles.metaText}>
                   {event.participantsCount ?? 0}/{event.maxParticipants} vagas
                 </Text>
               </View>
             ) : null}
-            {event.ratingCount > 0 && (
-              <View style={styles.metaRow}>
-                <Ionicons name="star" size={12} color="#F59E0B" />
-                <Text style={[styles.metaText, { color: '#10B981', fontWeight: '700' }]}>
-                  {Math.round((event.ratingAverage / 5) * 100)}% aprovação
-                </Text>
-                <Text style={styles.metaText}>({event.ratingCount} votos)</Text>
-              </View>
-            )}
           </View>
+
           <TouchableOpacity
             onPress={() => onParticipate(event)}
-            activeOpacity={0.75}
+            activeOpacity={0.8}
             style={styles.featuredBtnWrapper}
           >
             <Animated.View style={{ transform: [{ scale: pulseScale }] }}>
               <LinearGradient
-                colors={[C.gradientStart, C.gradientEnd]}
+                colors={['#5B5BFF', '#7C5FE6']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.featuredBtn}
+                style={styles.heroBtn}
               >
-                <Text style={styles.featuredBtnText}>PARTICIPAR</Text>
+                <Text style={styles.heroBtnText}>PARTICIPAR</Text>
+                <Ionicons name="arrow-forward" size={14} color="#FFF" />
               </LinearGradient>
             </Animated.View>
           </TouchableOpacity>
         </View>
-      </ImageBackground>
-    </View>
+        </ImageBackground>
+      </TouchableOpacity>
     </LinearGradient>
   );
 }
 
-// ── List Card ────────────────────────────────────────────────
+// ── List Card (horizontal compacto) ──────────────────────────
 function EventListCard({ event, index, onPress }) {
-  const pulseScale = usePulse();
   const thumbSource = getImageUrl(
     event.imageUrl,
     FALLBACK_THUMBS[index % FALLBACK_THUMBS.length]
   );
-
-  const accent = ACCENT_COLORS[index % ACCENT_COLORS.length];
 
   const dateObj = event.date ? new Date(event.date) : new Date();
   const day = String(dateObj.getDate()).padStart(2, '0');
@@ -443,165 +443,63 @@ function EventListCard({ event, index, onPress }) {
     'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN',
     'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ',
   ][dateObj.getMonth()];
-  const year = dateObj.getFullYear();
   const hour = String(dateObj.getHours()).padStart(2, '0');
   const min = String(dateObj.getMinutes()).padStart(2, '0');
 
-  // Categoria e Espaço dinâmicos
-  const categoryName = event.categoryId?.name || (typeof event.categoryId === 'string' ? event.categoryId : '') || 'WORKSHOP';
-  const spaceName = event.spaceId?.name || (typeof event.spaceId === 'string' ? event.spaceId : '');
-  const displayLocal = (spaceName || event.location || 'AUDITÓRIO').toUpperCase();
-  const eventTypeLabel = (event.type || 'presencial').toUpperCase();
+  const isPresencial = (event.type || 'presencial') === 'presencial';
+  const hasLimit =
+    isPresencial &&
+    typeof event.maxParticipants === 'number' &&
+    event.maxParticipants > 0;
+  const isFull = hasLimit && (event.participantsCount ?? 0) >= event.maxParticipants;
 
   return (
-    <View style={styles.eventCard}>
-      {/* Risco duplo no canto sup. direito */}
-      <View style={styles.accentCorner}>
-        <AccentStreak color={accent} size={70} />
-      </View>
+    <TouchableOpacity
+      style={styles.compactCard}
+      activeOpacity={0.82}
+      onPress={() => onPress(event)}
+    >
+      <Image source={{ uri: thumbSource }} style={styles.compactThumb} />
 
-      {/* ── HEADER ───────────────────────────────── */}
-      <View style={styles.eventCardHeader}>
-        <Text style={styles.eventCardNumber}>
-          #{String(index + 1).padStart(2, '0')}
+      <View style={styles.compactInfo}>
+        <View style={styles.compactBadgeRow}>
+          <View style={styles.compactTypeBadge}>
+            <Text style={styles.compactTypeText}>
+              {isPresencial ? 'PRESENCIAL' : 'ONLINE'}
+            </Text>
+          </View>
+          {hasLimit && (
+            <Text style={[styles.compactVagas, isFull && { color: '#EF4444' }]}>
+              {isFull ? 'Lotado' : `${event.participantsCount ?? 0}/${event.maxParticipants} vagas`}
+            </Text>
+          )}
+        </View>
+
+        <Text style={styles.compactTitle} numberOfLines={2}>
+          {event.name}
         </Text>
-        <Text style={styles.eventCardSlash}>//</Text>
-        <Text style={styles.eventCardTitle}>
-          {event.name?.toUpperCase()}
-        </Text>
-      </View>
 
-      {/* ── BODY: DATA | IMAGEM ───────────────────── */}
-      <View style={styles.eventCardBody}>
-        <View style={styles.eventCardDateCol}>
-          <Text style={styles.eventCardDateLabel}>DATA</Text>
-          <Text style={styles.eventCardDateDay}>{day}</Text>
-          <Text style={styles.eventCardDateMonth}>
-            {monthShort} {year}
+        <View style={styles.compactMetaRow}>
+          <Ionicons name="calendar-outline" size={12} color={C.textSecondary} />
+          <Text style={styles.compactMetaText} numberOfLines={1}>
+            {day} {monthShort} · {hour}:{min}
           </Text>
         </View>
 
-        <View style={styles.eventCardImageWrapper}>
-          <ImageBackground
-            source={{ uri: thumbSource }}
-            style={styles.eventCardImage}
-          >
-            <LinearGradient
-              colors={['rgba(8,7,13,0.1)', 'rgba(8,7,13,0.4)']}
-              style={StyleSheet.absoluteFill}
-            />
-
-            <View style={styles.eventCardTagsCol}>
-              {/* Categoria acima de PRESENCIAL */}
-              {categoryName ? (
-                <View style={styles.eventCardCategoryTag}>
-                  <Text style={styles.eventCardCategoryText}>
-                    {String(categoryName).toUpperCase()}
-                  </Text>
-                </View>
-              ) : null}
-
-              {/* Tag PRESENCIAL / ONLINE */}
-              <View style={styles.eventCardStatusTag}>
-                <Text style={styles.eventCardStatusText}>
-                  {eventTypeLabel}
-                </Text>
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.eventCardAvailabilityTag,
-                event.type === 'presencial' &&
-                  event.maxParticipants &&
-                  (event.participantsCount ?? 0) >= event.maxParticipants && {
-                    backgroundColor: 'rgba(239,68,68,0.85)',
-                  },
-              ]}
-            >
-              <Text style={styles.eventCardAvailabilityText}>
-                {event.type === 'presencial' && event.maxParticipants
-                  ? (event.participantsCount ?? 0) >= event.maxParticipants
-                    ? 'LOTADO'
-                    : `${event.participantsCount ?? 0}/${event.maxParticipants} VAGAS`
-                  : 'LIVRE'}
-              </Text>
-            </View>
-          </ImageBackground>
-        </View>
+        {event.location ? (
+          <View style={styles.compactMetaRow}>
+            <Ionicons name="location-outline" size={12} color={C.textSecondary} />
+            <Text style={styles.compactMetaText} numberOfLines={1}>
+              {event.location}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
-      {/* ── FAIXA: HORÁRIO | LOCAL ────────────────── */}
-      <View style={styles.eventCardInfoRow}>
-        <View style={styles.eventCardInfoCol}>
-          <Text style={styles.eventCardInfoLabel}>HORÁRIO</Text>
-          <Text style={styles.eventCardInfoValue}>
-            {hour}:{min}{event.endDate ? ` - ${String(new Date(event.endDate).getHours()).padStart(2,'0')}:${String(new Date(event.endDate).getMinutes()).padStart(2,'0')}` : ''} BRT
-          </Text>
-        </View>
-        <View style={styles.eventCardInfoDivider} />
-        <View style={styles.eventCardInfoCol}>
-          <Text style={styles.eventCardInfoLabel}>INSTITUIÇÃO</Text>
-          <Text style={styles.eventCardInfoValue}>
-            {event.location?.toUpperCase() || 'IFPE / IGARASSU'}
-          </Text>
-        </View>
-        {event.ratingCount > 0 && (
-          <>
-            <View style={styles.eventCardInfoDivider} />
-            <View style={styles.eventCardInfoCol}>
-              <Text style={styles.eventCardInfoLabel}>APROVAÇÃO</Text>
-              <Text style={[styles.eventCardInfoValue, { color: '#10B981' }]}>
-                {Math.round((event.ratingAverage / 5) * 100)}%
-              </Text>
-            </View>
-          </>
-        )}
+      <View style={styles.compactArrowBtn}>
+        <Ionicons name="arrow-forward" size={16} color="#FFF" />
       </View>
-
-      {/* ── LOCAL (dinâmico: Espaço cadastrado) ────── */}
-      <View style={styles.eventCardLocationRow}>
-        <Text style={styles.eventCardLocationLabel}>LOCAL:</Text>
-        <Text style={styles.eventCardLocationValue}>{displayLocal}</Text>
-      </View>
-
-      {(event.organizerName || (event.validationRange !== undefined && event.validationRange !== null)) && (
-        <View style={[styles.eventCardLocationRow, { marginTop: -4 }]}>
-          {event.organizerName ? (
-            <>
-              <Text style={styles.eventCardLocationLabel}>ORG:</Text>
-              <Text style={styles.eventCardLocationValue}>{event.organizerName.toUpperCase()}</Text>
-            </>
-          ) : null}
-          {event.validationRange !== undefined && event.validationRange !== null ? (
-            <>
-              <Text style={[styles.eventCardLocationLabel, { marginLeft: event.organizerName ? 8 : 0 }]}>
-                ALCANCE:
-              </Text>
-              <Text style={styles.eventCardLocationValue}>{event.validationRange}M</Text>
-            </>
-          ) : null}
-        </View>
-      )}
-
-      {/* ── BOTÃO ─────────────────────────────────── */}
-      <View style={styles.eventCardBtnRow}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={() => onPress(event)}
-          style={styles.eventCardBtnWrapper}
-        >
-          <LinearGradient
-            colors={[C.gradientStart, C.gradientEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.eventCardBtn}
-          >
-            <Text style={styles.eventCardBtnText}>PARTICIPAR DO EVENTO</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -953,8 +851,11 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionDot} />
-                <Text style={styles.sectionTitle}>PRÓXIMOS EVENTOS</Text>
+                <Text style={styles.sectionTitle}>Próximos eventos:</Text>
               </View>
+              <TouchableOpacity onPress={() => router.push('/(app)/agenda')}>
+                <Text style={styles.sectionLink}>Ver todos →</Text>
+              </TouchableOpacity>
             </View>
           ) : null}
 
@@ -1000,49 +901,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* ── Bottom Nav ───────────────────────── */}
-      <View
-        style={[
-          styles.bottomNavOuter,
-          { paddingBottom: Math.max(bottomInset, 8) },
-        ]}
-      >
-        <View style={styles.bottomNavInner}>
-          {/* Registrar — admin vê botão ativo, outros veem desabilitado/vazio */}
-          <TouchableOpacity
-            style={styles.navItem}
-            activeOpacity={isAuthenticated && user?.role === 'admin' ? 0.75 : 1}
-            onPress={() => isAuthenticated && user?.role === 'admin' && router.push('/(app)/create-event')}
-            accessibilityLabel="Registrar Evento"
-          >
-            <GradientIcon name="add-circle-outline" size={20} active={isAuthenticated && user?.role === 'admin'} />
-            <Text style={isAuthenticated && user?.role === 'admin' ? styles.navLabel : styles.navLabelDisabled}>
-              Registrar
-            </Text>
-          </TouchableOpacity>
-
-          {/* Início — centro */}
-          <TouchableOpacity style={styles.navItem} onPress={() => router.replace('/(app)')} activeOpacity={0.75}>
-            <View style={styles.navActiveGlow}>
-              <GradientIcon name="home" size={22} active />
-            </View>
-            <Text style={styles.navLabelActive}>Início</Text>
-            <View style={styles.navActiveIndicator} />
-          </TouchableOpacity>
-
-          {/* Gestão — admin vê ativo, outros veem desabilitado */}
-          <TouchableOpacity
-            style={styles.navItem}
-            activeOpacity={isAuthenticated && user?.role === 'admin' ? 0.75 : 1}
-            onPress={() => isAuthenticated && user?.role === 'admin' && router.push('/(app)/admin/registrations')}
-            accessibilityLabel="Gerenciamento"
-          >
-            <GradientIcon name="people-outline" size={20} active={isAuthenticated && user?.role === 'admin'} />
-            <Text style={isAuthenticated && user?.role === 'admin' ? styles.navLabel : styles.navLabelDisabled}>
-              Gestão
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <BottomNav active="home" isAdmin={isAuthenticated && user?.role === 'admin'} />
 
       {/* ── Notifications Modal ──────────────── */}
       <Modal
@@ -1361,6 +1220,128 @@ const styles = StyleSheet.create({
   },
   featuredBtnText: {
     color: '#FFF', fontSize: 11, fontWeight: '700', letterSpacing: 1.5,
+  },
+  heroCardOuter: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#0F1322',
+  },
+  heroImage: {
+    minHeight: 210,
+    justifyContent: 'center',
+  },
+  heroInner: {
+    padding: 18,
+    gap: 10,
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    backgroundColor: 'rgba(15,19,34,0.45)',
+  },
+  heroPillText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  heroTitle: {
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '800',
+    lineHeight: 25,
+  },
+  heroMeta: {
+    gap: 4,
+    marginBottom: 4,
+  },
+  heroBtn: {
+    paddingVertical: 9,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroBtnText: {
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  compactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F1322',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    padding: 10,
+    gap: 12,
+    marginBottom: 12,
+  },
+  compactThumb: {
+    width: 96,
+    height: 88,
+    borderRadius: 12,
+    backgroundColor: '#E5E7EB',
+  },
+  compactInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  compactBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  compactTypeBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: 'rgba(99,102,241,0.16)',
+  },
+  compactTypeText: {
+    color: '#A78BFA',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  compactVagas: {
+    color: '#10B981',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  compactTitle: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  compactMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  compactMetaText: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    flex: 1,
+  },
+  compactArrowBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#1C2238',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   // ── Badge ────────────────────────────────────────────
