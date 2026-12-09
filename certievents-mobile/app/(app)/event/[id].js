@@ -23,6 +23,7 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
+import * as Location from 'expo-location';
 import { BottomNav } from '../../../src/components/BottomNav';
 
 const certSound = require('../../../assets/sounds/notification.mp3');
@@ -82,6 +83,9 @@ export default function EventDetailScreen() {
   const [downloading, setDownloading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [presenceState, setPresenceState] = useState(null);
+  const [pingingLocation, setPingingLocation] = useState(false);
+  const [organizerSharing, setOrganizerSharing] = useState(false);
 
   // ── Modal de certificado solicitado ────────────────────
   const [certModalVisible, setCertModalVisible] = useState(false);
@@ -190,6 +194,19 @@ export default function EventDetailScreen() {
       setUserRegistration(data.userRegistration ?? null);
       setUserRating(data.userRating ?? null);
       setIsFavorited(data.isFavorited ?? false);
+      if (data.organizerLocation) {
+        setOrganizerSharing(true);
+      }
+      if (data.userRegistration) {
+        setPresenceState((prev) => ({
+          ...prev,
+          presenceMinutesAccumulated:
+            data.userRegistration.presenceMinutesAccumulated ?? 0,
+          distanceMeters: data.userRegistration.lastKnownDistanceMeters ?? null,
+          requiredPresenceMinutes: data.requiredPresenceMinutes ?? 0,
+          rangeMeters: data.validationRange ?? 100,
+        }));
+      }
     } catch (e) {
       setError(e.message || 'Erro ao carregar evento.');
     } finally {
@@ -254,6 +271,117 @@ export default function EventDetailScreen() {
       setRequesting(false);
     }
   };
+
+  const sendOrganizerLocation = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setPingingLocation(true);
+      const { status: permStatus } = await Location.requestForegroundPermissionsAsync();
+      if (permStatus !== 'granted') {
+        if (!silent) {
+          Alert.alert(
+            'Permissão necessária',
+            'Autorize o acesso à localização para transmitir sua posição aos participantes.',
+          );
+        }
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      await authFetch('POST', `/events/${id}/organizer-location`, {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      setOrganizerSharing(true);
+    } catch (e) {
+      if (!silent) Alert.alert('Erro de localização', e.message);
+    } finally {
+      if (!silent) setPingingLocation(false);
+    }
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendPresencePing = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setPingingLocation(true);
+      const { status: permStatus } = await Location.requestForegroundPermissionsAsync();
+      if (permStatus !== 'granted') {
+        if (!silent) {
+          Alert.alert(
+            'Permissão necessária',
+            'Autorize o acesso à localização para validar sua presença próxima ao organizador.',
+          );
+        }
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const res = await authFetch('POST', `/events/${id}/presence-ping`, {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      setPresenceState(res);
+      setUserRegistration((prev) =>
+        prev
+          ? {
+              ...prev,
+              presenceMinutesAccumulated: res.presenceMinutesAccumulated,
+              lastKnownDistanceMeters: res.distanceMeters,
+            }
+          : prev,
+      );
+    } catch (e) {
+      if (!silent) Alert.alert('Erro de localização', e.message);
+    } finally {
+      if (!silent) setPingingLocation(false);
+    }
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isEventOngoingNow = (() => {
+    if (!event) return false;
+    if (event.status === 'finished') return false;
+    if (event.status === 'ongoing') return true;
+    if (!event.date) return false;
+    const now = new Date();
+    const start = new Date(event.date);
+    const end = event.endDate
+      ? new Date(event.endDate)
+      : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    return now >= start && now <= end;
+  })();
+
+  // Transmissão automática de localização do organizador durante evento presencial em andamento
+  useEffect(() => {
+    if (user?.role !== 'admin' || event?.type !== 'presencial' || !isEventOngoingNow) {
+      return;
+    }
+    sendOrganizerLocation(true); // Ping de localização do organizador
+    const interval = setInterval(() => {
+      sendOrganizerLocation(true);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [user?.role, event?.type, isEventOngoingNow, sendOrganizerLocation]);
+
+  // Envio periódico de presença do participante aprovado durante evento presencial em andamento
+  useEffect(() => {
+    const regStatus =
+      event?.type === 'online' && userRegistration?.status === 'pending'
+        ? 'approved'
+        : userRegistration?.status;
+    if (
+      user?.role === 'admin' ||
+      regStatus !== 'approved' ||
+      event?.type !== 'presencial' ||
+      !isEventOngoingNow
+    ) {
+      return;
+    }
+    sendPresencePing(true);
+    const interval = setInterval(() => { // Ping de presença do participante
+      sendPresencePing(true);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [user?.role, userRegistration?.status, event?.type, isEventOngoingNow, sendPresencePing]);
 
   const handleDownloadCertificate = async () => {
     try {
@@ -325,6 +453,16 @@ export default function EventDetailScreen() {
       : new Date(start.getTime() + 2 * 60 * 60 * 1000);
     return new Date() > end;
   })();
+
+  const accumulatedMinutes =
+    presenceState?.presenceMinutesAccumulated ??
+    userRegistration?.presenceMinutesAccumulated ??
+    0;
+  const requiredMinutes = event.requiredPresenceMinutes ?? 0;
+  const hasRequiredPresence =
+    event.type !== 'presencial' ||
+    requiredMinutes <= 0 ||
+    accumulatedMinutes >= requiredMinutes;
 
   return (
     <>
@@ -423,6 +561,14 @@ export default function EventDetailScreen() {
                 <Ionicons name="radio-outline" size={13} color={C.primary} />
                 <Text style={styles.metaLineText}>
                   Alcance de validação: {event.validationRange}m
+                </Text>
+              </View>
+            ) : null}
+            {event.type === 'presencial' && event.requiredPresenceMinutes > 0 ? (
+              <View style={styles.metaLine}>
+                <Ionicons name="hourglass-outline" size={13} color={C.primary} />
+                <Text style={styles.metaLineText}>
+                  Presença mínima para certificado: {event.requiredPresenceMinutes} min
                 </Text>
               </View>
             ) : null}
@@ -541,9 +687,108 @@ export default function EventDetailScreen() {
             );
           })()}
 
+          {/* ── Card de Localização do Organizador (admin em evento presencial em andamento) ── */}
+          {user?.role === 'admin' && event.type === 'presencial' && isEventOngoingNow && (
+            <View style={styles.presenceCard}>
+              <View style={styles.presenceHeader}>
+                <Ionicons name="navigate-circle-outline" size={18} color={C.approved} />
+                <Text style={styles.presenceTitle}>
+                  {organizerSharing
+                    ? 'Localização do organizador ativa'
+                    : 'Transmitir localização do evento'}
+                </Text>
+              </View>
+              <Text style={styles.presenceSub}>
+                Sua localização atual é usada como referência (raio de {event.validationRange ?? 100}m) para validar a presença dos participantes.
+              </Text>
+              <TouchableOpacity
+                style={styles.presenceBtn}
+                onPress={() => sendOrganizerLocation(false)}
+                disabled={pingingLocation}
+                activeOpacity={0.8}
+              >
+                {pingingLocation ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={styles.presenceBtnText}>Atualizar minha localização</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ── Card de Presença por Localização (participante aprovado em evento presencial) ── */}
+          {user?.role !== 'admin' &&
+            status === 'approved' &&
+            event.type === 'presencial' &&
+            (isEventOngoingNow || requiredMinutes > 0) && (
+              <View style={styles.presenceCard}>
+                <View style={styles.presenceHeader}>
+                  <Ionicons
+                    name={
+                      presenceState?.status === 'in_range'
+                        ? 'checkmark-circle-outline'
+                        : presenceState?.status === 'out_of_range'
+                        ? 'alert-circle-outline'
+                        : 'radio-outline'
+                    }
+                    size={18}
+                    color={
+                      presenceState?.status === 'in_range'
+                        ? C.approved
+                        : presenceState?.status === 'out_of_range'
+                        ? C.rejected
+                        : C.pending
+                    }
+                  />
+                  <Text style={styles.presenceTitle}>
+                    {presenceState?.status === 'in_range'
+                      ? `Dentro do alcance (${presenceState.distanceMeters}m / ${presenceState.rangeMeters}m)`
+                      : presenceState?.status === 'out_of_range'
+                      ? `Fora do alcance (${presenceState.distanceMeters}m > ${presenceState.rangeMeters}m)`
+                      : presenceState?.status === 'waiting_organizer'
+                      ? 'Aguardando localização do organizador'
+                      : 'Validação de presença por localização'}
+                  </Text>
+                </View>
+                {requiredMinutes > 0 && (
+                  <Text style={styles.presenceSub}>
+                    Tempo acumulado próximo ao organizador: {Math.floor(accumulatedMinutes)} / {requiredMinutes} min
+                  </Text>
+                )}
+                {isEventOngoingNow && (
+                  <TouchableOpacity
+                    style={styles.presenceBtn}
+                    onPress={() => sendPresencePing(false)}
+                    disabled={pingingLocation}
+                    activeOpacity={0.8}
+                  >
+                    {pingingLocation ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Text style={styles.presenceBtnText}>Validar presença agora</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
           {/* ── Solicitar Certificado ──────────── */}
           {status === 'approved' && !userRegistration?.certificateRequested && (
-            hasEventEnded ? (
+            !hasEventEnded ? (
+              <View style={styles.certRequestedCard}>
+                <Ionicons name="time-outline" size={18} color={C.textSecondary} />
+                <Text style={[styles.certRequestedText, { color: C.textSecondary }]}>
+                  Certificado disponível após o término do evento
+                </Text>
+              </View>
+            ) : !hasRequiredPresence ? (
+              <View style={[styles.certRequestedCard, { borderColor: C.rejected }]}>
+                <Ionicons name="alert-circle-outline" size={18} color={C.rejected} />
+                <Text style={[styles.certRequestedText, { color: C.rejected }]}>
+                  Presença insuficiente próximo ao organizador ({Math.floor(accumulatedMinutes)}/{requiredMinutes} min)
+                </Text>
+              </View>
+            ) : (
               <TouchableOpacity
                 style={[styles.certBtn, requesting && styles.btnDisabled]}
                 onPress={handleRequestCertificate}
@@ -559,13 +804,6 @@ export default function EventDetailScreen() {
                   </>
                 )}
               </TouchableOpacity>
-            ) : (
-              <View style={styles.certRequestedCard}>
-                <Ionicons name="time-outline" size={18} color={C.textSecondary} />
-                <Text style={[styles.certRequestedText, { color: C.textSecondary }]}>
-                  Certificado disponível após o término do evento
-                </Text>
-              </View>
             )
           )}
 
@@ -1105,5 +1343,41 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     paddingHorizontal: 24,
     marginBottom: 24,
+  },
+  presenceCard: {
+    backgroundColor: C.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.cardBorder,
+    padding: 14,
+    gap: 8,
+  },
+  presenceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  presenceTitle: {
+    color: C.text,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+  },
+  presenceSub: {
+    color: C.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  presenceBtn: {
+    marginTop: 4,
+    backgroundColor: C.primary,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  presenceBtnText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
