@@ -39,6 +39,18 @@ export class Event {
   @Prop()
   validationRange?: number;
 
+  // Tempo minimo em minutos que o participante deve permanecer proximo ao organizador para solicitar certificado
+  @Prop()
+  requiredPresenceMinutes?: number;
+
+  // Ultima localizacao registrada do organizador durante o evento presencial
+  @Prop({ type: Object })
+  organizerLocation?: {
+    latitude: number;
+    longitude: number;
+    updatedAt: Date;
+  };
+
   // Referencia a categoria a qual o evento pertence
   @Prop({ type: Types.ObjectId, ref: 'Category' })
   categoryId?: Types.ObjectId;

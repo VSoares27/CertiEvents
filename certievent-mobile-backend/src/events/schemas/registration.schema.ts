@@ -38,6 +38,26 @@ export class Registration {
   // Armazena o ID do documento de certificado gerado
   @Prop()
   certificateDocId?: string;
+
+  // Tempo total acumulado (em minutos) em que o participante esteve dentro do raio do organizador
+  @Prop({ default: 0 })
+  presenceMinutesAccumulated: number;
+
+  // Timestamp do ultimo ping de localizacao valido registrado
+  @Prop()
+  lastPresencePingAt?: Date;
+
+  // Ultima distancia calculada (em metros) ate o organizador
+  @Prop()
+  lastKnownDistanceMeters?: number;
+
+  // Momento em que o participante saiu do raio de alcance (null se estiver dentro do raio)
+  @Prop({ type: Date, default: null })
+  awaySince?: Date | null;
+
+  // Maior periodo continuo (em minutos) em que o participante ficou afastado do organizador
+  @Prop({ default: 0 })
+  maxContinuousAwayMinutes: number;
 }
 
 // Cria e exporta o schema do Mongoose a partir da classe Registration
