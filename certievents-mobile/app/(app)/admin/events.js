@@ -86,6 +86,7 @@ export default function AdminEventsScreen() {
   const [editType, setEditType] = useState('presencial');
   const [editMaxParticipants, setEditMaxParticipants] = useState('');
   const [editValidationRange, setEditValidationRange] = useState('');
+  const [editRequiredPresenceMinutes, setEditRequiredPresenceMinutes] = useState('');
   const [editOrganizerName, setEditOrganizerName] = useState('');
   const [editStatus, setEditStatus] = useState('upcoming');
   const [saving, setSaving] = useState(false);
@@ -176,6 +177,11 @@ export default function AdminEventsScreen() {
         ? String(ev.validationRange)
         : '',
     );
+    setEditRequiredPresenceMinutes(
+      ev.requiredPresenceMinutes !== undefined && ev.requiredPresenceMinutes !== null
+        ? String(ev.requiredPresenceMinutes)
+        : '',
+    );
     setEditOrganizerName(ev.organizerName || '');
     setEditStatus(ev.status || 'upcoming');
     setEditModal(true);
@@ -194,6 +200,13 @@ export default function AdminEventsScreen() {
       const range = Number(editValidationRange.trim());
       if (Number.isNaN(range) || range < 0) {
         Alert.alert('Range inválido', 'Informe um valor numérico válido em metros para o alcance.');
+        return;
+      }
+    }
+    if (editType === 'presencial' && editRequiredPresenceMinutes.trim()) {
+      const mins = Number(editRequiredPresenceMinutes.trim());
+      if (!Number.isInteger(mins) || mins < 0) {
+        Alert.alert('Tempo inválido', 'Informe um número inteiro em minutos para o tempo mínimo.');
         return;
       }
     }
@@ -216,6 +229,10 @@ export default function AdminEventsScreen() {
         validationRange: editValidationRange.trim()
           ? Number(editValidationRange.trim())
           : null,
+        requiredPresenceMinutes:
+          editType === 'presencial' && editRequiredPresenceMinutes.trim()
+            ? parseInt(editRequiredPresenceMinutes.trim(), 10)
+            : null,
       };
       if (editEndTime) {
         const [eh, em] = editEndTime.split(':');
@@ -449,6 +466,34 @@ export default function AdminEventsScreen() {
               placeholder="Ex: Prof. João Silva / Coordenação"
               placeholderTextColor={C.textMuted}
             />
+
+            {/* Tempo mínimo de presença (apenas se Presencial) */}
+            {editType === 'presencial' && (
+              <>
+                <Text style={styles.fieldLabel}>Tempo mínimo de presença para certificado (minutos)</Text>
+                <View style={styles.toggleRow}>
+                  {['15', '30', '60', '90'].map((preset) => (
+                    <TouchableOpacity
+                      key={preset}
+                      style={[styles.toggleBtn, editRequiredPresenceMinutes === preset && styles.toggleActive]}
+                      onPress={() => setEditRequiredPresenceMinutes(preset)}
+                    >
+                      <Text style={[styles.toggleText, editRequiredPresenceMinutes === preset && styles.toggleTextActive]}>
+                        {preset} min
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editRequiredPresenceMinutes}
+                  onChangeText={(txt) => setEditRequiredPresenceMinutes(txt.replace(/[^0-9]/g, ''))}
+                  placeholder="Ex: 30"
+                  placeholderTextColor={C.textMuted}
+                  keyboardType="numeric"
+                />
+              </>
+            )}
 
             {/* Status */}
             <Text style={styles.fieldLabel}>Status</Text>

@@ -177,6 +177,7 @@ export default function CreateEventScreen() {
   const [type, setType] = useState('presencial'); // 'presencial' | 'online'
   const [maxParticipants, setMaxParticipants] = useState('');
   const [validationRange, setValidationRange] = useState('100');
+  const [requiredPresenceMinutes, setRequiredPresenceMinutes] = useState('30');
   const [organizerName, setOrganizerName] = useState('');
   const [imageUri, setImageUri] = useState(null);
 
@@ -276,6 +277,13 @@ export default function CreateEventScreen() {
       const range = Number(validationRange.trim());
       if (Number.isNaN(range) || range < 0) {
         Alert.alert('Range inválido', 'Informe um valor numérico válido em metros para o alcance.');
+        return;
+      }
+    }
+    if (type === 'presencial' && requiredPresenceMinutes.trim()) {
+      const mins = Number(requiredPresenceMinutes.trim());
+      if (!Number.isInteger(mins) || mins < 0) {
+        Alert.alert('Tempo inválido', 'Informe um número inteiro em minutos para o tempo mínimo de presença.');
         return;
       }
     }
@@ -446,6 +454,12 @@ export default function CreateEventScreen() {
       }
       if (validationRange.trim()) {
         formData.append('validationRange', String(Number(validationRange.trim())));
+      }
+      if (type === 'presencial' && requiredPresenceMinutes.trim()) {
+        formData.append(
+          'requiredPresenceMinutes',
+          String(parseInt(requiredPresenceMinutes.trim(), 10)),
+        );
       }
 
       if (selectedSpaceId) {
@@ -684,6 +698,44 @@ export default function CreateEventScreen() {
                       Raio de distância permitido entre o participante e o local para validar a presença.
                     </Text>
                   </View>
+
+                  {/* Tempo mínimo de presença para certificado (apenas Presencial) */}
+                  {type === 'presencial' && (
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.label}>Tempo mínimo de presença para certificado (minutos)</Text>
+                      <View style={styles.rangeChipsRow}>
+                        {['15', '30', '60', '90'].map((preset) => {
+                          const active = requiredPresenceMinutes === preset;
+                          return (
+                            <TouchableOpacity
+                              key={preset}
+                              style={[styles.rangeChip, active && styles.rangeChipActive]}
+                              onPress={() => setRequiredPresenceMinutes(preset)}
+                              activeOpacity={0.75}
+                            >
+                              <Text style={[styles.rangeChipText, active && styles.rangeChipTextActive]}>
+                                {preset} min
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      <View style={styles.inputWithUnit}>
+                        <TextInput
+                          style={[styles.input, { flex: 1 }]}
+                          value={requiredPresenceMinutes}
+                          onChangeText={(txt) => setRequiredPresenceMinutes(txt.replace(/[^0-9]/g, ''))}
+                          placeholder="Ex: 30"
+                          placeholderTextColor={Colors.textMuted}
+                          keyboardType="numeric"
+                        />
+                        <Text style={styles.unitLabel}>minutos</Text>
+                      </View>
+                      <Text style={styles.fieldHint}>
+                        Tempo que o participante precisa permanecer próximo ao organizador para liberar o certificado.
+                      </Text>
+                    </View>
+                  )}
 
                   {/* Organizador do evento */}
                   <View style={styles.fieldGroup}>
