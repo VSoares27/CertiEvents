@@ -10,12 +10,14 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { registerUser, checkEmailAvailable } from '../../src/services/api';
 import { Colors } from '../../src/constants/colors';
+import { AppLogo } from '../../src/components/AppLogo';
 
 // Tela responsavel pelo cadastro de novas contas de usuarios
 export default function RegisterScreen() {
@@ -26,6 +28,9 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [accountType, setAccountType] = useState('user'); // 'user' (Participante) | 'admin' (Organizador)
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -78,10 +83,23 @@ export default function RegisterScreen() {
       Alert.alert('Senha fraca', 'A senha deve ter pelo menos 6 caracteres.');
       return;
     }
+    if (!privacyAccepted) {
+      Alert.alert(
+        'Termos de Privacidade',
+        'Você precisa aceitar os Termos de Privacidade e o uso de localização para criar sua conta.',
+      );
+      return;
+    }
 
     setLoading(true);
     try {
-      await registerUser({ fullName: cleanFullName, email: cleanEmail, password });
+      await registerUser({
+        fullName: cleanFullName,
+        email: cleanEmail,
+        password,
+        role: accountType,
+        privacyAccepted,
+      });
       Alert.alert(
         'Conta criada!',
         'Seu cadastro foi realizado com sucesso. Faça login para continuar.',
@@ -117,8 +135,7 @@ export default function RegisterScreen() {
 
           {/* Logotipo e identificacao do app */}
           <View style={styles.logoArea}>
-            <View style={styles.logoDiamond} />
-            <Text style={styles.logoText}>CERTIEVENTS</Text>
+            <AppLogo size={32} textSize={20} />
           </View>
 
           {/* Titulo e descricao da tela */}
@@ -129,6 +146,44 @@ export default function RegisterScreen() {
 
           {/* Formulario de cadastro */}
           <View style={styles.form}>
+            {/* Seletor de tipo de conta */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Tipo de conta</Text>
+              <View style={styles.roleRow}>
+                <TouchableOpacity
+                  style={[styles.roleCard, accountType === 'user' && styles.roleCardActive]}
+                  onPress={() => setAccountType('user')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="person-outline"
+                    size={18}
+                    color={accountType === 'user' ? Colors.primary : Colors.textSecondary}
+                  />
+                  <Text style={[styles.roleTitle, accountType === 'user' && styles.roleTitleActive]}>
+                    Participante
+                  </Text>
+                  <Text style={styles.roleDesc}>Participar e obter certificados</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.roleCard, accountType === 'admin' && styles.roleCardActive]}
+                  onPress={() => setAccountType('admin')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={18}
+                    color={accountType === 'admin' ? Colors.primary : Colors.textSecondary}
+                  />
+                  <Text style={[styles.roleTitle, accountType === 'admin' && styles.roleTitleActive]}>
+                    Organizador
+                  </Text>
+                  <Text style={styles.roleDesc}>Criar e gerenciar eventos</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nome completo</Text>
               <TextInput
@@ -205,11 +260,35 @@ export default function RegisterScreen() {
               )}
             </View>
 
+            {/* Aceite dos Termos de Privacidade e Localização */}
+            <View style={styles.privacyRow}>
+              <TouchableOpacity
+                style={[styles.checkbox, privacyAccepted && styles.checkboxChecked]}
+                onPress={() => setPrivacyAccepted((prev) => !prev)}
+                activeOpacity={0.8}
+              >
+                {privacyAccepted && <Ionicons name="checkmark" size={14} color="#FFF" />}
+              </TouchableOpacity>
+              <Text style={styles.privacyText}>
+                Li e aceito os{' '}
+                <Text
+                  style={styles.privacyLink}
+                  onPress={() => setPrivacyModalVisible(true)}
+                >
+                  Termos de Privacidade e Uso de Localização
+                </Text>{' '}
+                para validação de presença em eventos.
+              </Text>
+            </View>
+
             {/* Botao de confirmacao do cadastro */}
             <TouchableOpacity
-              style={[styles.registerBtn, (loading || passwordMismatch) && styles.registerBtnDisabled]}
+              style={[
+                styles.registerBtn,
+                (loading || passwordMismatch || !privacyAccepted) && styles.registerBtnDisabled,
+              ]}
               onPress={handleRegister}
-              disabled={loading || passwordMismatch}
+              disabled={loading || passwordMismatch || !privacyAccepted}
             >
               {loading ? (
                 <ActivityIndicator size="small" color={Colors.text} />
@@ -228,6 +307,47 @@ export default function RegisterScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Modal dos Termos de Privacidade */}
+      <Modal
+        visible={privacyModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPrivacyModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>Termos de Privacidade e Localização</Text>
+            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalText}>
+                1. Finalidade do uso de localização:{'\n'}
+                O CertiEvents utiliza a localização do seu dispositivo exclusivamente durante eventos presenciais em andamento para verificar sua proximidade com o organizador dentro do raio configurado e contabilizar o tempo mínimo de presença exigido para emissão do certificado.{'\n\n'}
+                2. Privacidade e compartilhamento:{'\n'}
+                Suas coordenadas não são compartilhadas com outros participantes nem utilizadas fora do período de validação de presença. O sistema registra apenas a distância calculada e o tempo acumulado de permanência no evento.{'\n\n'}
+                3. Controle do usuário:{'\n'}
+                Você pode revogar a permissão de localização a qualquer momento nas configurações do dispositivo, ciente de que a validação de presença em eventos presenciais com tempo mínimo exige o acesso à localização.
+              </Text>
+            </ScrollView>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setPrivacyModalVisible(false)}
+              >
+                <Text style={styles.modalCloseText}>Fechar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalAcceptBtn}
+                onPress={() => {
+                  setPrivacyAccepted(true);
+                  setPrivacyModalVisible(false);
+                }}
+              >
+                <Text style={styles.modalAcceptText}>Aceitar termos</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -279,6 +399,37 @@ const styles = StyleSheet.create({
     marginBottom: 36,
   },
   form: { gap: 18 },
+  roleRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  roleCard: {
+    flex: 1,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+    alignItems: 'flex-start',
+  },
+  roleCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(124,95,230,0.12)',
+  },
+  roleTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  roleTitleActive: {
+    color: Colors.primary,
+  },
+  roleDesc: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+  },
   inputGroup: { gap: 8 },
   labelRow: {
     flexDirection: 'row',
@@ -345,6 +496,94 @@ const styles = StyleSheet.create({
   loginLink: {
     color: Colors.primary,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  privacyRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 4,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 1,
+  },
+  checkboxChecked: {
+    backgroundColor: Colors.primary,
+  },
+  privacyText: {
+    flex: 1,
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  privacyLink: {
+    color: Colors.primary,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(8,7,13,0.85)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalBox: {
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 20,
+    maxHeight: '75%',
+    gap: 14,
+  },
+  modalTitle: {
+    color: Colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  modalBody: {
+    maxHeight: 280,
+  },
+  modalText: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalCloseBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modalAcceptBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+  },
+  modalAcceptText: {
+    color: '#FFF',
+    fontSize: 13,
     fontWeight: '700',
   },
 });

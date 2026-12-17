@@ -99,7 +99,7 @@ export async function checkEmailAvailable(email) {
 }
 
 // Registra um novo usuario no backend
-export async function registerUser({ fullName, email, password }) {
+export async function registerUser({ fullName, email, password, role = 'user' }) {
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
     headers: defaultHeaders,
@@ -107,6 +107,7 @@ export async function registerUser({ fullName, email, password }) {
       fullName: (fullName || '').trim(),
       email: (email || '').trim().toLowerCase(),
       password,
+      role: role === 'admin' ? 'admin' : 'user',
     }),
   });
   const data = await response.json();
@@ -131,4 +132,18 @@ export async function loginUser({ email, password }) {
     throw new Error(data.message || 'Credenciais inválidas');
   }
   return data;
+}
+
+// Gera pré-visualização instantânea do certificado sem salvar
+export async function previewCertificate(config) {
+  const response = await fetch(`${API_BASE_URL}/certificates/preview`, {
+    method: 'POST',
+    headers: defaultHeaders,
+    body: JSON.stringify(config),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Erro ao gerar pré-visualização');
+  }
+  return response.json();
 }

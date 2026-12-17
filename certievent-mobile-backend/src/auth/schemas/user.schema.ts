@@ -26,6 +26,18 @@ export class User {
   // Define o nível de permissão/papel do usuário, aceitando apenas 'user' ou 'admin', com 'user' como padrão
   @Prop({ required: true, enum: ['user', 'admin'], default: 'user' })
   role: string;
+
+  // Armazena a URL/caminho do avatar do usuário (opcional)
+  @Prop({ required: false })
+  avatarUrl?: string;
+
+  // Indica se o usuário aceitou os termos de privacidade e uso de localização
+  @Prop({ default: false })
+  privacyAccepted: boolean;
+
+  // Data e hora em que os termos de privacidade foram aceitos
+  @Prop({ required: false })
+  privacyAcceptedAt?: Date;
 }
 
 // Cria e exporta o schema do Mongoose a partir da classe User
