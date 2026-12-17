@@ -298,6 +298,14 @@ export default function AdminEventsScreen() {
               <Ionicons name="pencil-outline" size={14} color={C.accent} />
               <Text style={styles.editBtnText}>Editar</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={() => router.push(`/(app)/admin/certificate-config?eventId=${item._id}`)}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="ribbon-outline" size={14} color={C.accent} />
+              <Text style={styles.editBtnText}>Certificado</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item)} activeOpacity={0.75}>
               <Ionicons name="trash-outline" size={14} color={C.rejected} />
               <Text style={styles.deleteBtnText}>Excluir</Text>

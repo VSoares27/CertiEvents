@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../constants/api';
+import { cacheEvents, getCachedEvents } from './offlineDb';
 
 const defaultHeaders = {
   'Content-Type': 'application/json',
@@ -6,13 +7,25 @@ const defaultHeaders = {
 };
 
 export async function fetchEvents() {
-  const response = await fetch(`${API_BASE_URL}/events`, {
-    headers: defaultHeaders,
-  });
-  if (!response.ok) {
-    throw new Error(`Erro ao buscar eventos: ${response.status}`);
+  try {
+    const response = await fetch(`${API_BASE_URL}/events`, {
+      headers: defaultHeaders,
+    });
+    if (!response.ok) {
+      throw new Error(`Erro ao buscar eventos: ${response.status}`);
+    }
+    const data = await response.json();
+    if (Array.isArray(data)) {
+      cacheEvents(data).catch(() => {});
+    }
+    return data;
+  } catch (err) {
+    const cached = await getCachedEvents().catch(() => []);
+    if (cached.length > 0) {
+      return cached;
+    }
+    throw err;
   }
-  return response.json();
 }
 
 export async function fetchEventById(id) {
@@ -99,7 +112,7 @@ export async function checkEmailAvailable(email) {
 }
 
 // Registra um novo usuario no backend
-export async function registerUser({ fullName, email, password, role = 'user' }) {
+export async function registerUser({ fullName, email, password, role = 'user', privacyAccepted = true }) {
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
     headers: defaultHeaders,
@@ -108,6 +121,7 @@ export async function registerUser({ fullName, email, password, role = 'user' })
       email: (email || '').trim().toLowerCase(),
       password,
       role: role === 'admin' ? 'admin' : 'user',
+      privacyAccepted: !!privacyAccepted,
     }),
   });
   const data = await response.json();

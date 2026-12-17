@@ -25,6 +25,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
 import * as Location from 'expo-location';
 import { BottomNav } from '../../../src/components/BottomNav';
+import {
+  getCachedEventById,
+  queueParticipation,
+  isParticipationQueued,
+} from '../../../src/services/offlineDb';
+import { isDeviceOnline } from '../../../src/services/offlineSync';
 
 const certSound = require('../../../assets/sounds/notification.mp3');
 const deletedSound = require('../../../assets/sounds/deleted.mp3');
@@ -86,6 +92,8 @@ export default function EventDetailScreen() {
   const [presenceState, setPresenceState] = useState(null);
   const [pingingLocation, setPingingLocation] = useState(false);
   const [organizerSharing, setOrganizerSharing] = useState(false);
+  const [queuedOffline, setQueuedOffline] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   // ── Modal de certificado solicitado ────────────────────
   const [certModalVisible, setCertModalVisible] = useState(false);
@@ -190,10 +198,13 @@ export default function EventDetailScreen() {
       const res = await fetch(`${API_BASE_URL}/events/${id}`, { headers });
       if (!res.ok) throw new Error('Evento não encontrado.');
       const data = await res.json();
+      setIsOfflineMode(false);
       setEvent(data);
       setUserRegistration(data.userRegistration ?? null);
       setUserRating(data.userRating ?? null);
       setIsFavorited(data.isFavorited ?? false);
+      const queued = await isParticipationQueued(id).catch(() => false);
+      setQueuedOffline(queued && !data.userRegistration);
       if (data.organizerLocation) {
         setOrganizerSharing(true);
       }
@@ -208,7 +219,15 @@ export default function EventDetailScreen() {
         }));
       }
     } catch (e) {
-      setError(e.message || 'Erro ao carregar evento.');
+      const cached = await getCachedEventById(id).catch(() => null);
+      if (cached) {
+        setIsOfflineMode(true);
+        setEvent(cached);
+        const queued = await isParticipationQueued(id).catch(() => false);
+        setQueuedOffline(queued);
+      } else {
+        setError(e.message || 'Erro ao carregar evento.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -250,10 +269,36 @@ export default function EventDetailScreen() {
   const handleParticipate = async () => {
     try {
       setParticipating(true);
+      const online = await isDeviceOnline();
+      if (!online) {
+        await queueParticipation(id, user?.sub || user?.email || '');
+        setQueuedOffline(true);
+        Alert.alert(
+          'Inscrição salva offline',
+          'Você está sem internet. Sua inscrição foi salva no dispositivo e será enviada automaticamente ao servidor quando a conexão voltar.',
+        );
+        return;
+      }
+
       const result = await authFetch('POST', `/events/${id}/participate`);
       setUserRegistration(result);
+      setQueuedOffline(false);
     } catch (e) {
-      Alert.alert('Erro', e.message);
+      const online = await isDeviceOnline();
+      const isNetworkError =
+        !online ||
+        e?.name === 'TypeError' ||
+        /network request failed|failed to fetch|network/i.test(e?.message || '');
+      if (isNetworkError) {
+        await queueParticipation(id, user?.sub || user?.email || '');
+        setQueuedOffline(true);
+        Alert.alert(
+          'Inscrição salva offline',
+          'Não foi possível conectar ao servidor. Sua inscrição foi salva localmente e será sincronizada assim que houver internet.',
+        );
+      } else {
+        Alert.alert('Erro', e.message);
+      }
     } finally {
       setParticipating(false);
     }
@@ -581,6 +626,30 @@ export default function EventDetailScreen() {
             </View>
           ) : null}
 
+          {/* ── Aviso de modo offline ── */}
+          {isOfflineMode && (
+            <View style={styles.statusCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.statusCardTitle}>Modo Offline</Text>
+                <Text style={styles.statusCardSub}>Exibindo dados em cache do dispositivo</Text>
+              </View>
+              <Ionicons name="cloud-offline-outline" size={18} color={C.pending} />
+            </View>
+          )}
+
+          {/* ── Inscrição salva na fila offline (SQLite) ── */}
+          {!userRegistration && queuedOffline && (
+            <View style={styles.statusCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.statusCardTitle}>Inscrição salva offline</Text>
+                <Text style={styles.statusCardSub}>
+                  Será enviada automaticamente ao servidor quando a internet voltar
+                </Text>
+              </View>
+              <Ionicons name="cloud-upload-outline" size={18} color={C.pending} />
+            </View>
+          )}
+
           {/* ── Status da inscrição (acima do info card) ── */}
           {status === 'pending' && (
             <View style={styles.statusCard}>
@@ -656,7 +725,7 @@ export default function EventDetailScreen() {
           {/* ── User card removido conforme solicitado ── */}
 
           {/* ── Botão de participar ─────────────── */}
-          {!userRegistration && (() => {
+          {!userRegistration && !queuedOffline && (() => {
             const isFull =
               event.type === 'presencial' &&
               typeof event.maxParticipants === 'number' &&

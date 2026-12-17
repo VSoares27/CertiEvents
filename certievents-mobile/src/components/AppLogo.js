@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 /**
- * Logo oficial do CertiEvent — usado em todas as telas (header de admin,
+ * Logo oficial do CertiEvents — usado em todas as telas (header de admin,
  * tela inicial, login/cadastro, favoritos, etc).
  * Um badge com ticket (ingresso de evento) representa o core do produto:
  * eventos + certificados.
@@ -26,7 +26,7 @@ export function LogoBadge({ size = 28 }) {
 }
 
 /**
- * Logo completo: badge + wordmark "CERTIEVENT".
+ * Logo completo: badge + wordmark "CERTIEVENTS".
  * variant="stacked" adiciona uma linha de tagline/subtítulo abaixo (usado nos headers admin).
  */
 export function AppLogo({ size = 28, textSize = 16, tagline, style }) {
@@ -34,7 +34,7 @@ export function AppLogo({ size = 28, textSize = 16, tagline, style }) {
     <View style={[styles.row, style]}>
       <LogoBadge size={size} />
       <View>
-        <Text style={[styles.wordmark, { fontSize: textSize }]}>CERTIEVENT</Text>
+        <Text style={[styles.wordmark, { fontSize: textSize }]}>CERTIEVENTS</Text>
         {tagline ? <Text style={styles.tagline}>{tagline}</Text> : null}
       </View>
     </View>

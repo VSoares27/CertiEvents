@@ -77,10 +77,11 @@ export default function AgendaScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
+  const isAdmin = user?.role === 'admin';
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState('upcoming'); // 'upcoming' | 'all' | 'finished'
+  const [filter, setFilter] = useState(isAdmin ? 'available' : 'upcoming');
   const [search, setSearch] = useState('');
 
   const loadEvents = useCallback(async (isRefresh = false) => {
@@ -105,8 +106,17 @@ export default function AgendaScreen() {
 
   const filtered = events.filter((ev) => {
     const status = computeStatus(ev);
-    if (filter === 'upcoming' && status === 'finished') return false;
-    if (filter === 'finished' && status !== 'finished') return false;
+    if (filter === 'upcoming' || filter === 'available') {
+      if (status === 'finished') return false;
+    } else if (filter === 'finished') {
+      if (status !== 'finished') return false;
+    } else if (filter === 'created') {
+      const userFirst = user?.fullName?.split(' ')[0]?.toLowerCase();
+      const matchesOrg =
+        (ev.organizerId && user?.sub && String(ev.organizerId) === String(user.sub)) ||
+        (userFirst && ev.organizerName?.toLowerCase().includes(userFirst));
+      if (ev.organizerId && user?.sub && !matchesOrg) return false;
+    }
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       return (
@@ -118,14 +128,40 @@ export default function AgendaScreen() {
     return true;
   });
 
+  const filterOptions = isAdmin
+    ? [
+        { key: 'available', label: 'Disponíveis' },
+        { key: 'enrolled', label: 'Inscrito' },
+        { key: 'created', label: 'Criados' },
+      ]
+    : [
+        { key: 'upcoming', label: 'Próximos' },
+        { key: 'all', label: 'Todos' },
+        { key: 'finished', label: 'Encerrados' },
+      ];
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          Agenda de <Text style={styles.titleAccent}>Eventos</Text>
-        </Text>
-        <Text style={styles.subtitle}>Confira a programação completa e garanta sua vaga.</Text>
+      <View style={styles.headerRow}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.title}>
+            Agenda de <Text style={styles.titleAccent}>Eventos</Text>
+          </Text>
+          <Text style={styles.subtitle}>
+            {isAdmin ? 'Gerencie ou crie novos eventos.' : 'Confira a programação completa.'}
+          </Text>
+        </View>
+        {isAdmin && (
+          <TouchableOpacity
+            style={styles.newEventBtn}
+            activeOpacity={0.85}
+            onPress={() => router.push('/(app)/create-event')}
+          >
+            <Ionicons name="add" size={16} color="#FFF" />
+            <Text style={styles.newEventBtnText}>Novo Evento</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Busca */}
@@ -147,11 +183,7 @@ export default function AgendaScreen() {
 
       {/* Filtros */}
       <View style={styles.filterRow}>
-        {[
-          { key: 'upcoming', label: 'Próximos' },
-          { key: 'all', label: 'Todos' },
-          { key: 'finished', label: 'Encerrados' },
-        ].map((f) => {
+        {filterOptions.map((f) => {
           const active = filter === f.key;
           return (
             <TouchableOpacity
@@ -262,11 +294,28 @@ export default function AgendaScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 10,
-    gap: 4,
+    gap: 10,
+  },
+  newEventBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: C.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  newEventBtnText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   title: {
     color: C.text,
