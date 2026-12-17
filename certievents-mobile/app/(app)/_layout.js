@@ -1,17 +1,57 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, AppState, Alert } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
+import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Colors } from '../../src/constants/colors';
+import { syncPendingParticipations } from '../../src/services/offlineSync';
 
 const LOCATION_PROMPT_KEY = 'certievents_location_prompt_done';
 
 export default function AppLayout() {
-  const { isAuthenticated, loadingInitial } = useAuth();
+  const { isAuthenticated, loadingInitial, getToken } = useAuth();
   const [promptVisible, setPromptVisible] = useState(false);
+
+  // Sincroniza inscrições feitas offline assim que houver conexão com a internet
+  useEffect(() => {
+    if (loadingInitial || !isAuthenticated) return;
+
+    const runSync = async () => {
+      try {
+        const { syncedCount } = await syncPendingParticipations(getToken);
+        if (syncedCount > 0) {
+          Alert.alert(
+            'Conexão restaurada',
+            `${syncedCount} inscrição(ões) salva(s) offline foram enviadas ao servidor.`,
+          );
+        }
+      } catch {
+        // Ignora falha silenciosa
+      }
+    };
+
+    runSync();
+
+    const unsubscribeNetInfo = NetInfo.addEventListener((state) => {
+      if (state.isConnected && state.isInternetReachable !== false) {
+        runSync();
+      }
+    });
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        runSync();
+      }
+    });
+
+    return () => {
+      unsubscribeNetInfo();
+      appStateSub.remove();
+    };
+  }, [isAuthenticated, loadingInitial, getToken]);
 
   useEffect(() => {
     if (loadingInitial || !isAuthenticated) return;

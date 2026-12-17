@@ -775,7 +775,7 @@ export default function HomeScreen() {
           <View style={styles.greetingBlock}>
             <View style={styles.greetingRow}>
               <Text style={styles.greetingText}>
-                Olá,{' '}
+                {user?.role === 'admin' ? 'Olá, Organizador ' : 'Olá, '}
                 <Text style={styles.greetingName}>
                   {isAuthenticated ? user?.fullName?.split(' ')[0] : 'Visitante'}!
                 </Text>
@@ -820,8 +820,13 @@ export default function HomeScreen() {
               isAdmin={user?.role === 'admin'}
               onEdit={() => router.push('/(app)/admin/featured')}
             />
+          ) : featuredEvent ? (
+            <FeaturedEventCard
+              event={featuredEvent}
+              onParticipate={handleParticipate}
+            />
           ) : user?.role === 'admin' ? (
-            // Admin sem destaque criado: card convite para criar
+            // Admin sem destaque nem eventos: card convite para criar
             <TouchableOpacity
               style={styles.featuredEmptyCard}
               onPress={() => router.push('/(app)/admin/featured')}
@@ -833,11 +838,6 @@ export default function HomeScreen() {
                 Adicione um banner promocional no topo da tela inicial
               </Text>
             </TouchableOpacity>
-          ) : featuredEvent ? (
-            <FeaturedEventCard
-              event={featuredEvent}
-              onParticipate={handleParticipate}
-            />
           ) : (
             !error && (
               <View style={styles.emptyBox}>
@@ -847,15 +847,26 @@ export default function HomeScreen() {
           )}
 
           {/* ── Próximos ─────────────────────── */}
-          {upcomingEvents.length > 0 ? (
+          {(upcomingEvents.length > 0 || user?.role === 'admin') ? (
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionDot} />
                 <Text style={styles.sectionTitle}>Próximos eventos:</Text>
               </View>
-              <TouchableOpacity onPress={() => router.push('/(app)/agenda')}>
-                <Text style={styles.sectionLink}>Ver todos →</Text>
-              </TouchableOpacity>
+              {user?.role === 'admin' ? (
+                <TouchableOpacity
+                  style={styles.addEventSquareBtn}
+                  onPress={() => router.push('/(app)/create-event')}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Criar novo evento"
+                >
+                  <Ionicons name="add" size={20} color="#FFF" />
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity onPress={() => router.push('/(app)/agenda')}>
+                  <Text style={styles.sectionLink}>Ver todos →</Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : null}
 
@@ -1377,6 +1388,16 @@ const styles = StyleSheet.create({
   sectionTitle: { color: C.text, fontSize: 14, fontWeight: '800', letterSpacing: 1.5 },
   sectionLink: {
     color: C.textSecondary, fontSize: 10, letterSpacing: 0.5, fontWeight: '600',
+  },
+  addEventSquareBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#141829',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   // ── Paginação ────────────────────────────────────────────

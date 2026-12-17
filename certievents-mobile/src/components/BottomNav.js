@@ -35,69 +35,59 @@ function GradientIcon({ name, size, active }) {
 
 /**
  * Barra de navegação inferior compartilhada.
- * 
+ *
  * Props:
- *   - active: qual aba está ativa. Valores: 'home' | 'register' | 'manage'
- *   - isAdmin: boolean — exibe Registrar e Gestão apenas para admins
+ *   - active: 'home' | 'agenda' | 'certificates' | 'requests' | 'manage' | 'register'
+ *   - isAdmin: boolean — exibe 4 abas (Início, Agenda, Certificados, Solicitações) para organizadores
+ *                        e 3 abas (Início, Agenda, Certificados) para participantes
  */
 export function BottomNav({ active = 'home', isAdmin = false }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const normalizedActive = active === 'manage' ? 'requests' : active;
+
+  const tabs = [
+    { key: 'home', label: 'Início', icon: 'home-outline', activeIcon: 'home', route: '/(app)', replace: true },
+    { key: 'agenda', label: 'Agenda', icon: 'calendar-outline', activeIcon: 'calendar', route: '/(app)/agenda' },
+    { key: 'certificates', label: 'Certificados', icon: 'ticket-outline', activeIcon: 'ticket', route: '/(app)/my-certificates' },
+  ];
+
+  if (isAdmin) {
+    tabs.push({
+      key: 'requests',
+      label: 'Solicitações',
+      icon: 'list-outline',
+      activeIcon: 'list',
+      route: '/(app)/admin/registrations',
+    });
+  }
+
   return (
     <View style={[styles.outer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={styles.inner}>
-
-        {/* Registrar */}
-        <TouchableOpacity
-          style={styles.item}
-          activeOpacity={isAdmin ? 0.75 : 1}
-          onPress={() => isAdmin && router.push('/(app)/create-event')}
-          accessibilityLabel="Registrar evento"
-        >
-          <GradientIcon name="add-circle-outline" size={20} active={isAdmin && active === 'register'} />
-          <Text style={[
-            styles.label,
-            isAdmin && active === 'register' && styles.labelActive,
-            !isAdmin && styles.labelDisabled,
-          ]}>
-            Registrar
-          </Text>
-          {isAdmin && active === 'register' && <View style={styles.indicator} />}
-        </TouchableOpacity>
-
-        {/* Início */}
-        <TouchableOpacity
-          style={styles.item}
-          activeOpacity={0.75}
-          onPress={() => router.replace('/(app)')}
-          accessibilityLabel="Início"
-        >
-          <View style={active === 'home' ? styles.activeGlow : undefined}>
-            <GradientIcon name="home" size={22} active={active === 'home'} />
-          </View>
-          <Text style={active === 'home' ? styles.labelActive : styles.label}>Início</Text>
-          {active === 'home' && <View style={styles.indicator} />}
-        </TouchableOpacity>
-
-        {/* Gestão */}
-        <TouchableOpacity
-          style={styles.item}
-          activeOpacity={isAdmin ? 0.75 : 1}
-          onPress={() => isAdmin && router.push('/(app)/admin/registrations')}
-          accessibilityLabel="Gestão de participantes"
-        >
-          <GradientIcon name="people-outline" size={20} active={isAdmin && active === 'manage'} />
-          <Text style={[
-            styles.label,
-            isAdmin && active === 'manage' && styles.labelActive,
-            !isAdmin && styles.labelDisabled,
-          ]}>
-            Gestão
-          </Text>
-          {isAdmin && active === 'manage' && <View style={styles.indicator} />}
-        </TouchableOpacity>
-
+        {tabs.map((tab) => {
+          const isActive = normalizedActive === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={styles.item}
+              activeOpacity={0.75}
+              onPress={() => (tab.replace ? router.replace(tab.route) : router.push(tab.route))}
+              accessibilityLabel={tab.label}
+            >
+              <View style={isActive ? styles.activeGlow : undefined}>
+                <GradientIcon
+                  name={isActive ? tab.activeIcon : tab.icon}
+                  size={21}
+                  active={isActive}
+                />
+              </View>
+              <Text style={isActive ? styles.labelActive : styles.label}>{tab.label}</Text>
+              {isActive && <View style={styles.indicator} />}
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );

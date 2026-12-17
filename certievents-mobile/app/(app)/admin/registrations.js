@@ -22,6 +22,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../../src/constants/api';
 import { AppLogo } from '../../../src/components/AppLogo';
+import { BottomNav } from '../../../src/components/BottomNav';
 import { useAudioPlayer } from 'expo-audio';
 
 const successSound = require('../../../assets/sounds/notification.mp3');
@@ -765,28 +766,7 @@ export default function AdminRegistrationsScreen() {
       )}
 
       {/* ── Bottom Nav ─────────────────────── */}
-      <View style={[styles.bottomNavOuter, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <View style={styles.bottomNavInner}>
-          <TouchableOpacity
-            style={styles.navItem}
-            activeOpacity={user?.role === 'admin' ? 0.75 : 1}
-            onPress={() => user?.role === 'admin' && router.push('/(app)/create-event')}
-          >
-            <GradientIcon name="add-circle-outline" size={20} active={user?.role === 'admin'} />
-            <Text style={user?.role === 'admin' ? styles.navLabel : styles.navLabelDisabled}>Registrar</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.navItem} onPress={() => router.replace('/(app)')} activeOpacity={0.75}>
-            <GradientIcon name="home" size={22} active />
-            <Text style={styles.navLabelActive}>Início</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.navItem} activeOpacity={0.75}>
-            <GradientIcon name="people-outline" size={20} active />
-            <Text style={styles.navLabelActive}>Gestão</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <BottomNav active="requests" isAdmin={user?.role === 'admin'} />
 
       {/* ── Painel de filtros ─────────────── */}
       <Modal
