@@ -1,179 +1,132 @@
-# CertiEvent - Sistema de Certificados para Eventos
-## Instituto Federal de Pernambuco (IFPE) - Campus Igarassu
+# CertiEvents — Sistema de Gestão de Eventos e Certificados
 
-Curso Superior em **Tecnologia em Sistemas para Internet - (TSI)**
-- **Disciplina:** Sistemas Distribuídos
-- **Professor:** Ranieri Valença
-- **Semestre:** 2026.1
-- **Evento:** Demo Week
+## Instituto Federal de Pernambuco (IFPE) — Campus Igarassu
+
+Curso Superior em **Tecnologia em Sistemas para Internet (TSI)**
 
 ---
 
 ## Sobre o Projeto
 
-O **CertiEvent** é um sistema distribuído para emissão automatizada de certificados de participação em eventos, desenvolvido como projeto para a **Demo Week**. Mais do que uma aplicação funcional, o projeto materializa na prática os conceitos fundamentais de **Sistemas Distribuídos**, combinando arquitetura fullstack em nuvem com infraestrutura elástica e sob demanda.
-
-### Diferenciais do Projeto
-
--  **Infraestrutura elástica:** O servidor liga e desliga automaticamente conforme o uso real
--  **Segurança distribuída:** Autenticação centralizada com Amazon Cognito
--  **Arquitetura desacoplada:** Frontend, backend e serviços AWS independentes
--  **Otimização de custos:** Pagamento apenas pelo uso efetivo da infraestrutura
--  **Comunicação assíncrona:** Envio de certificados por e-mail sem bloquear o usuário
+O **CertiEvents** é uma plataforma fullstack (Mobile + API REST) para criação, divulgação e gerenciamento de eventos acadêmicos e corporativos, com **validação de presença por geolocalização**, **suporte a inscrições offline via SQLite** e **emissão automatizada de certificados digitais em PDF**.
 
 ---
 
-##  O que o sistema faz?
+## Estrutura do Repositório
 
-O **CertiEvent** permite que participantes cadastrados acessem a lista de eventos, se inscrevam e solicitem certificados de participação de forma totalmente digital e automatizada.
-
-### Fluxo do Participante
-
-| Etapa | Descrição |
-|-------|-----------|
-| 1 | O participante acessa a página principal do sistema via link direto |
-| 2 | Realiza **login** ou **cadastro** na plataforma (autenticação gerenciada pelo Amazon Cognito) |
-| 3 | Visualiza a lista de eventos disponíveis, com descrição, data e horário |
-| 4 | Escolhe um evento e solicita **ingresso** como participante |
-| 5 | Após ingressar, solicita o **certificado de participação** no evento |
-| 6 | A solicitação é enviada para a fila de aprovação do **Administrador** |
-
-### Fluxo do Administrador
-
-| Etapa | Descrição |
-|-------|-----------|
-| 7 | O Admin acessa o **painel de gerenciamento** da plataforma |
-| 8 | Revisa a lista de participantes e solicitantes de cada evento |
-| 9 | **Aprova** ou **recusa** cada pedido de certificado individualmente |
-| 10 | Ao aprovar, o sistema **gera automaticamente** o certificado em PDF |
-| 11 | O PDF é **armazenado no Amazon S3** e **enviado por e-mail** (via Amazon SES) para o endereço cadastrado pelo usuário |
-
-### Fluxo da Infraestrutura (Elasticidade)
-
-O sistema implementa um mecanismo de **auto-scaling inteligente**:
-
-| Ação | Descrição |
-|------|-----------|
-| X | Servidor **desligado por padrão** (custo zero) |
-| X | **Liga automaticamente** quando alguém acessa o frontend |
-| X | **Desliga sozinho** após período sem uso |
-| X | Redução significativa de custos com infraestrutura |
+```text
+CertiEvents/
+├── certievent-mobile-backend/   # API REST em NestJS + TypeScript + MongoDB
+├── certievents-mobile/          # App Mobile/Web em React Native + Expo SDK 58
+└── docs/                        # Diagramas e documentação visual
+```
 
 ---
 
-## Arquitetura do Sistema
+## Funcionalidades Principais
 
-O CertiEvent foi projetado sob os princípios de **Sistemas Distribuídos**, adotando o modelo **cliente-servidor** com componentes autônomos que se comunicam via rede para formar um sistema coeso, escalável e resiliente.
+### 1. Autenticação, Perfis e Privacidade
+- Cadastro com seleção de tipo de conta: **Participante** (`user`) ou **Organizador** (`admin`).
+- Aceite obrigatório dos **Termos de Privacidade e Uso de Localização** no cadastro.
+- Solicitação de permissão de localização (`expo-location`) na primeira entrada autenticada no aplicativo.
+- Autenticação via **JWT** com armazenamento seguro de sessão no dispositivo (`expo-secure-store`).
 
-### Conceitos de Sistemas Distribuídos Aplicados
+### 2. Criação e Gestão de Eventos (Organizador)
+- **Fluxo de criação em 4 etapas** (*Básico*, *Detalhes*, *Divulgação*, *Confirmação*) + tela de sucesso.
+- Suporte a eventos **Presenciais** e **Online**:
+  - **Presenciais**: limite de vagas (`maxParticipants`), raio de alcance em metros (`validationRange`) e tempo mínimo de presença em minutos (`requiredPresenceMinutes`).
+  - **Online**: inscrição aprovada automaticamente, sem necessidade de aprovação manual.
+- **Edição e exclusão de eventos**, gestão de banners em destaque e painel de **Solicitações** para aprovação de participantes e emissão de certificados.
 
-| Conceito | Aplicação no CertiEvent |
-|----------|--------------------------|
-| **Transparência de Distribuição** | Usuário interage sem perceber a complexidade dos serviços distribuídos |
-| **Elasticidade** | Servidor EC2 liga/desliga automaticamente conforme a demanda |
-| **Escalabilidade Horizontal** | Possibilidade de adicionar novas instâncias do backend conforme necessidade |
-| **Tolerância a Falhas** | Serviços desacoplados garantem que falhas isoladas não comprometam o todo |
-| **Comunicação Síncrona/Assíncrona** | API REST (síncrona) + SES/S3 (assíncrona) |
-| **Segurança Distribuída** | Cognito gerencia identidade em todos os serviços |
-| **Consistência Eventual** | Geração de certificados processada de forma assíncrona |
-| **Persistência Distribuída** | MongoDB Atlas com replicação e alta disponibilidade |
+### 3. Personalização e Emissão de Certificados
+- Tela dedicada de personalização pós-registro do evento (`Moderno`, `Clássico`, `Minimalista` e `Personalizado` com cores, carga horária, instituição, assinaturas e texto customizado).
+- Pré-visualização instantânea e geração de certificado em **PDF** (Handlebars + Puppeteer) com download e compartilhamento.
+- Regra de liberação: certificados só podem ser solicitados **após o término do evento** e, em eventos presenciais com tempo mínimo configurado, após atingir o tempo necessário próximo ao organizador.
 
----
+### 4. Validação de Presença por Localização
+- Durante eventos presenciais em andamento, o dispositivo do organizador transmite sua localização como referência (`POST /events/:id/organizer-location`).
+- O aplicativo do participante envia pings periódicos (`POST /events/:id/presence-ping`) e o backend calcula a distância via **fórmula de Haversine**, acumulando minutos apenas enquanto o participante permanece dentro do raio configurado.
 
-### Diagrama de Arquitetura
+### 5. Suporte Offline com SQLite e Sincronização Automática
+- Cache local de eventos (`cached_events`) e fila de inscrições offline (`pending_participations`) usando **`expo-sqlite`** no Android/iOS (com fallback em `localStorage` na Web).
+- Se o participante estiver sem internet, pode se inscrever normalmente no evento; ao detectar retorno de conexão (`@react-native-community/netinfo`), o app sincroniza automaticamente as inscrições pendentes com o backend.
 
-![Arquitetura Distribuída do CertiEvent](./docs/imagens/Diagrama.svg)
-
-*Figura 1 - Arquitetura completa do sistema CertiEvent com integração AWS*
-
----
-
-### Fluxo Distribuído de Requisições
-
-| Etapa | Origem | Destino | Ação |
-|-------|--------|---------|------|
-| 1 | Usuário | Frontend | Acessa a página principal via link |
-| 2 | Frontend | API Gateway | Chama API para ativar backend sob demanda |
-| 3 | API Gateway | Lambda (Acordar EC2) | Aciona função para ligar instância EC2 |
-| 4 | Lambda (Acordar EC2) | EC2 | Liga a instância do backend |
-| 5 | EC2 | Frontend | Confirma que o backend está pronto |
-| 6 | Frontend | Cognito | Envia credenciais para autenticação |
-| 7 | Cognito | Frontend | Retorna token de acesso JWT |
-| 8 | Frontend | EC2 | Envia requisições (eventos, certificados) |
-| 9 | EC2 | MongoDB Atlas | Persiste dados de usuários, eventos e certificados |
-| 10 | EC2 | S3 | Armazena PDF do certificado gerado |
-| 11 | EC2 | SES | Envia e-mail com o certificado anexado |
-| 12 | EC2 | Frontend | Retorna resposta da operação ao usuário |
-| 13 | Lambda (Auto Shutdown) | EC2 | Verifica inatividade da instância (a cada 30 min) |
-| 14 | Lambda (Auto Shutdown) | EC2 | Desliga a instância se detectar inatividade |
+### 6. Experiência do Participante
+- **Início**: card de destaque em gradiente, lista compacta de próximos eventos, notificações e ranking.
+- **Agenda**: listagem completa com busca por nome/local/organizador e filtros.
+- **Certificados**: visualização de pontuação e acesso rápido aos certificados emitidos.
+- Favoritos e avaliação por estrelas após eventos encerrados.
 
 ---
 
-## Tecnologias e Serviços
+## Tecnologias Utilizadas
 
-### Camadas da Aplicação
+### Backend (`certievent-mobile-backend`)
+- **NestJS 12** + **TypeScript**
+- **MongoDB** + **Mongoose**
+- **JWT** (`@nestjs/jwt`) + **bcryptjs** + **class-validator**
+- **Handlebars** + **Puppeteer** (renderização e PDF de certificados)
+- **Multer** (upload de imagens de capa e avatares)
+- **Vitest** (testes unitários e e2e)
 
-| Camada | Tecnologia | Função no projeto |
-|--------|------------|-------------------|
-| **Frontend** | React + Vercel | Interface do usuário e painel administrativo |
-| **Backend** | Node.js + Express | Regras de negócio, API REST e integração com AWS |
-| **Banco de Dados** | MongoDB Atlas | Armazenamento de usuários, eventos e certificados |
-| **Infraestrutura** | Amazon AWS | Autenticação, computação, armazenamento e e-mail |
-
----
-
-### Serviços AWS Utilizados
-
-| Serviço | Função no projeto |
-|---------|-------------------|
-| **Cognito** | Autenticação e gerenciamento de usuários (login/cadastro) |
-| **API Gateway** | Ponto de entrada para ativação do backend sob demanda |
-| **Lambda (Acordar EC2)** | Liga a instância EC2 quando o sistema é acessado |
-| **Lambda (Auto Shutdown)** | Desliga a instância EC2 após período de inatividade |
-| **EventBridge Scheduler** | Agenda a verificação de inatividade a cada 30 minutos |
-| **EC2** | Hospeda o backend Node.js em produção |
-| **S3** | Armazena os PDFs dos certificados gerados |
-| **SES** | Envia os certificados por e-mail aos participantes |
-| **IAM** | Gerencia permissões mínimas entre todos os serviços |
+### Mobile (`certievents-mobile`)
+- **React Native 0.88** + **Expo SDK 58** + **Expo Router**
+- **expo-sqlite** + **@react-native-community/netinfo** (persistência offline e sincronização)
+- **expo-location** (geolocalização para presença)
+- **expo-secure-store**, **expo-image-picker**, **expo-audio**, **expo-linear-gradient**, **expo-sharing**
 
 ---
 
-## Estrutura de Diretórios
+## Como Executar o Projeto
 
-O projeto é organizado de forma modular, separando backend, frontend e documentação em diretórios independentes, garantindo isolamento de responsabilidades e facilitando a evolução do sistema.
+### Pré-requisitos
+- **Node.js** (v20+ recomendado)
+- **MongoDB** em execução (local ou MongoDB Atlas)
+- **Expo Go** (SDK 58) no celular, emulador Android/iOS ou navegador Web
 
----
+### 1. Backend (`certievent-mobile-backend`)
 
-## Ambiente Técnico e Ferramentas
+```bash
+cd certievent-mobile-backend
+npm install
+```
 
-<div align="left">
-  <img src="https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white&style=for-the-badge" height="32" alt="nodejs" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/Express-000000?logo=express&logoColor=white&style=for-the-badge" height="32" alt="express" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black&style=for-the-badge" height="32" alt="react" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white&style=for-the-badge" height="32" alt="vercel" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white&style=for-the-badge" height="32" alt="mongodb" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black&style=for-the-badge" height="32" alt="javascript" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white&style=for-the-badge" height="32" alt="html5" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/CSS-1572B6?logo=css&logoColor=white&style=for-the-badge" height="32" alt="css" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/Amazon_AWS-232F3E?logo=amazonaws&logoColor=white&style=for-the-badge" height="32" alt="aws" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white&style=for-the-badge" height="32" alt="github" />
-  <img width="12" />
-  <img src="https://img.shields.io/badge/Postman-FF6C37?logo=postman&logoColor=black&style=for-the-badge" height="32" alt="postman" />
-</div>
+Configure o arquivo `.env` na pasta `certievent-mobile-backend/` com pelo menos a URI do MongoDB e o segredo JWT (ex.: `MONGODB_URI`, `JWT_SECRET`, `PORT=3000`).
+
+Inicie o servidor em modo de desenvolvimento:
+
+```bash
+npm run start:dev
+```
+
+Comandos úteis do backend:
+```bash
+npm run build   # Compila o projeto NestJS para dist/
+npm test        # Executa os testes unitários com Vitest
+```
+
+### 2. Aplicativo Mobile (`certievents-mobile`)
+
+```bash
+cd certievents-mobile
+npm install
+```
+
+Configure o arquivo `certievents-mobile/.env` apontando para a URL do backend:
+```env
+EXPO_PUBLIC_API_BASE_URL=http://SEU_IP_OU_URL:3000
+```
+
+Inicie o Expo limpando o cache:
+```bash
+npx expo start --clear
+```
 
 ---
 
 ## Desenvolvedores
 
+- [Brenno Victor](https://github.com/BrennoVictor22)
 - [Diego Nunes](https://github.com/Diego-jpeg-27)
-- [Viktor Soares](https://github.com/VSoares27)
+- [Victor Soares](https://github.com/VSoares27)
 - [Victor Gustavo](https://github.com/victorgustavodev)
